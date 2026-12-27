@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.0] - 2026-12-27
+### Added
+- Wheels, on Bedrock and Java: build a platform of any blocks on land, use wheels on the sides of its bottom blocks, put a motor (or an inboard engine) on it, fill it up and right-click it, or a ship's wheel, to drive off. It climbs steps of one block, rolls down any drop and stops at water; chests, players and animals come along. Sneak to stop and park. It can stand on grass, sand or a road of any blocks: only the wheels touch the ground.
+- Handbook page "On wheels", in English and Danish.
+
+### Fixed
+- Rafts built of stone, sandstone, granite, diorite, andesite, tuff, calcite, terracotta, ice or snow blocks were taken for the shore and would not cast off.
+- A deck wider than the hull, or a bowsprit, counted as resting on dry land, so the raft was "stuck on the shore" or ran "aground" in open water.
+- Lily pads, sea pickles, coral, grass, flowers, sugar cane and vines next to a raft tied it to the shore (or made it part of the raft), and stopped it when it sailed into them. Now a raft never takes them along and pushes through them.
+
 ## [0.3.0] - 2026-11-07
 ### Changed
 - The Inboard Engine is now a real ship's engine: a V-engine 2 blocks wide, 2 high and 6 long, built of 24 blocks ahead of you when you place it. Using any of its blocks fills it up or casts off; breaking any of them takes the whole engine away and gives it back.

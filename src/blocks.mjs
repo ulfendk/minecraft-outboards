@@ -1,11 +1,12 @@
 // Blocks: a mounted motor of every size (what a motor item becomes when you clamp it onto
-// a raft), the inboard engine (placed inside a ship's hull) and the ship's wheel. Each is modelled once; the build writes it as Bedrock block
+// a raft), the inboard engine (placed inside a ship's hull), the propeller and shaft, the
+// wheel for vehicles on land and the ship's wheel. Each is modelled once; the build writes it as Bedrock block
 // geometry and as a Java block model (javaBlockModel()).
 import { NS } from './lib/constants.mjs';
 import { buildGeometry } from './lib/model.mjs';
 import { Model } from './lib/parts.mjs';
 import { paintTexture } from './lib/texture.mjs';
-import { commonMaterials, metal, paint } from './lib/materials.mjs';
+import { commonMaterials, metal, paint, rubber } from './lib/materials.mjs';
 import { addMotor, motorMaterials, MOTORS } from './motors.mjs';
 import { ENGINE } from './lib/water.mjs';
 
@@ -113,6 +114,32 @@ function propellerModel() {
   return m.build();
 }
 
+/**
+ * A wheel, fitted to the side of a platform block: the tyre is at the outer (north, -z) side
+ * of the cell, a full block high so it stands on the ground; the axle runs south into the
+ * platform.
+ */
+function wheelModel() {
+  const m = new Model();
+  const b = m.bone('root', null, [0, 0, 0]);
+  // The tyre: a round of slabs, widest in the middle.
+  const rows = [[0, 1, 3], [1, 1, 5], [2, 1, 6], [3, 2, 7], [5, 6, 8], [11, 2, 7], [13, 1, 6], [14, 1, 5], [15, 1, 3]];
+  for (const [y, h, r] of rows) b.box([-r, y, -7], [2 * r, h, 5], 'tyre');
+  b.box([-4, 4, -7.6], [8, 8, 0.6], 'rim'); // wheel rim
+  b.box([-1.5, 6.5, -8], [3, 3, 0.4], 'hub'); // hub cap
+  b.box([-1, 7, -2], [2, 2, 10], 'leg'); // axle into the platform
+  b.box([-3, 5, 5], [6, 6, 3], 'leg'); // axle mount against the platform
+  return m.build();
+}
+
+const wheelMaterials = () => ({
+  ...commonMaterials(),
+  tyre: rubber('#232323'),
+  rim: metal('#b9c0c6'),
+  hub: metal('#c9a44a'),
+  leg: metal('#3a3d40'),
+});
+
 /** Ship's wheel on a pedestal, facing north: the driver stands behind it (south). */
 function helmModel() {
   const m = new Model();
@@ -151,6 +178,10 @@ export const BLOCKS = [
   {
     id: 'propeller_mounted', name: 'Propeller and Shaft', model: propellerModel(), materials: { ...motorMaterials(), bronze: metal('#c9a44a') }, propeller: true,
     box: { origin: [-7, 0, -8], size: [14, 16, 16] }, loot: 'propeller', sound: 'metal',
+  },
+  {
+    id: 'wheel_mounted', name: 'Wheel', model: wheelModel(), materials: wheelMaterials(), wheel: true,
+    box: { origin: [-8, 0, -8], size: [16, 16, 16] }, loot: 'wheel', sound: 'metal',
   },
   {
     id: 'helm', name: "Ship's Wheel", model: helmModel(), materials: helmMaterials(), helm: true,
@@ -197,10 +228,10 @@ const facingCondition = (state, value) => `q.block_state('${state}') == '${value
 
 /** Bedrock block definition. Motors keep their fuel and facing in block states. */
 export function bedrockBlock(block) {
-  const faced = block.motor || block.propeller;
+  const faced = block.motor || block.propeller || block.wheel;
   const states = block.motor
     ? { [`${NS}:facing`]: FACINGS, [`${NS}:fuel`]: { values: { min: 0, max: FUEL_MAX } } }
-    : block.propeller ? { [`${NS}:facing`]: FACINGS } : undefined;
+    : faced ? { [`${NS}:facing`]: FACINGS } : undefined;
   // The engine's blocks know which part of it they are.
   if (block.slices) for (const [i, k] of ['px', 'py', 'pz'].entries()) states[`${NS}:${k}`] = { values: { min: 0, max: ENGINE[i] - 1 } };
   const facingState = faced ? `${NS}:facing` : 'minecraft:cardinal_direction';

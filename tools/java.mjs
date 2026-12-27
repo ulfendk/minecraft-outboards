@@ -6,7 +6,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 import { NS } from '../src/lib/constants.mjs';
-import { BOAT_MASS, initial, scanRaft, step, vessel } from '../src/lib/water.mjs';
+import { BOAT_MASS, initial, scanRaft, scanVessel, step, vessel } from '../src/lib/water.mjs';
 import { javaId } from '../src/ids.mjs';
 import { MOTORS, motorById, motorRecord } from '../src/motors.mjs';
 import { FACINGS, javaBlockModel } from '../src/blocks.mjs';
@@ -28,6 +28,8 @@ export function waterFixtures() {
     { id: 'raft 40 two large', motors: [MOTORS[2], MOTORS[2]], mass: 44 },
     { id: 'raft 120 medium', motors: [MOTORS[1]], mass: 124 },
     { id: 'ship 3000 two inboard', motors: [motorById('inboard_engine'), motorById('inboard_engine')], mass: 3004 },
+    { id: 'land 20 small', motors: [MOTORS[0]], mass: 24, land: true },
+    { id: 'land 200 two medium', motors: [MOTORS[1], MOTORS[1]], mass: 204, land: true },
   ];
   for (const c of cases) {
     const v = vessel(c.motors, c.mass);
@@ -35,7 +37,7 @@ export function waterFixtures() {
     const ticks = [];
     for (let t = 0; t < 200; t++) {
       const input = { fwd: t < 100 ? 1 : t < 140 ? 0 : -1, side: t >= 60 && t < 90 ? 1 : t >= 90 && t < 110 ? -1 : 0 };
-      const env = { afloat: !(t >= 170 && t < 180), fuel: t < 190 };
+      const env = c.land ? { afloat: false, land: !(t >= 170 && t < 180), fuel: t < 190 } : { afloat: !(t >= 170 && t < 180), land: false, fuel: t < 190 };
       s = step(s, input, v, env);
       ticks.push({ input, env, state: s });
     }
@@ -44,14 +46,41 @@ export function waterFixtures() {
   return out;
 }
 
-/** A small raft on a pond, for the Java scanner to agree with the JavaScript one. */
+/**
+ * A small raft on a pond (with a lily pad by it and a deck hanging over the side), and a
+ * platform on wheels on a road, for the Java scanner to agree with the JavaScript one.
+ */
 export function scanFixtures() {
+  return { ...raftFixture(), land: landFixture() };
+}
+
+function landFixture() {
   const world = new Map();
   const set = (x, y, z, id) => world.set(`${x},${y},${z}`, id);
-  for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) { set(x, 0, z, 'minecraft:water'); set(x, -1, z, 'minecraft:sand'); }
+  for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) set(x, 0, z, x > -3 && x < 3 ? 'minecraft:cobblestone' : 'minecraft:grass_block');
+  for (let x = -1; x <= 1; x++) for (let z = -1; z <= 2; z++) set(x, 1, z, 'minecraft:stone');
+  set(0, 2, 0, 'minecraft:chest');
+  set(0, 1, 3, `${NS}:small_motor_mounted`);
+  set(0, 1, -2, 'minecraft:poppy');
+  for (const z of [-1, 2]) { set(-2, 1, z, `${NS}:wheel_mounted`); set(2, 1, z, `${NS}:wheel_mounted`); }
+  const get = (x, y, z) => world.get(`${x},${y},${z}`) ?? 'minecraft:air';
+  const wheel = (id) => id === `${NS}:wheel_mounted`;
+  const r = scanVessel(get, [0, 1, 3], () => false, wheel);
+  return { world: [...world.entries()], start: [0, 1, 3], result: { ok: r.ok, land: !!r.land, reason: r.reason, cells: r.cells ?? [] } };
+}
+
+function raftFixture() {
+  const world = new Map();
+  const set = (x, y, z, id) => world.set(`${x},${y},${z}`, id);
+  for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) { set(x, 0, z, 'minecraft:water'); set(x, -1, z, 'minecraft:water'); set(x, -2, z, 'minecraft:sand'); }
   for (let x = -1; x <= 1; x++) for (let z = -1; z <= 2; z++) set(x, 0, z, 'minecraft:oak_planks');
   set(0, 1, 0, 'minecraft:chest');
   set(0, 0, 3, `${NS}:small_motor_mounted`);
+  set(2, 0, 0, 'minecraft:lily_pad');
+  set(3, 0, 0, 'minecraft:sand');
+  set(3, -1, 0, 'minecraft:sand');
+  for (let x = -3; x <= 3; x++) set(x, 1, 1, 'minecraft:oak_slab');
+  set(0, 2, 1, 'minecraft:red_terracotta');
   const get = (x, y, z) => world.get(`${x},${y},${z}`) ?? 'minecraft:air';
   return { world: [...world.entries()], start: [0, 0, 3], result: scanRaft(get, [0, 0, 3]) };
 }
@@ -111,7 +140,7 @@ export async function buildJava({ geos, anims, textures, boats, blocks, blockArt
       pools: block.loot ? [{ rolls: 1, entries: [{ type: 'minecraft:item', name: `${NS}:${block.loot}` }], conditions: [{ condition: 'minecraft:survives_explosion' }] }] : [],
     });
   }
-  await write(join(OUT, 'data', 'minecraft', 'tags', 'block', 'mineable', 'pickaxe.json'), { replace: false, values: blocks.filter((b) => b.motor || b.propeller).map((b) => `${NS}:${b.id}`) });
+  await write(join(OUT, 'data', 'minecraft', 'tags', 'block', 'mineable', 'pickaxe.json'), { replace: false, values: blocks.filter((b) => b.motor || b.propeller || b.wheel).map((b) => `${NS}:${b.id}`) });
   await write(join(OUT, 'data', 'minecraft', 'tags', 'block', 'mineable', 'axe.json'), { replace: false, values: blocks.filter((b) => b.helm).map((b) => `${NS}:${b.id}`) });
 
   for (const item of items) {

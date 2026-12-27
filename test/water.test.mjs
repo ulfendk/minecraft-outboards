@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BOAT_MASS, ENGINE, engineCells, engineOrigin, initial, MAX_RAFT, MAX_SHIP, rotateQuarter, scanRaft, scanVessel, step, topSpeed, vessel, waterLevel, dirOf, yawOf,
+  BOAT_MASS, ENGINE, engineCells, engineOrigin, initial, MAX_RAFT, MAX_SHIP, rotateQuarter, scanLand, scanRaft, scanVessel, step, topSpeed, vessel, waterLevel, dirOf, yawOf,
 } from '../src/lib/water.mjs';
 import { MOTORS, motorById } from '../src/motors.mjs';
 
@@ -172,4 +172,95 @@ test('quarter turns go clockwise and come back round', () => {
   assert.equal(dirOf(0), 'south');
   assert.equal(dirOf(-90), 'east');
   assert.equal(yawOf('north'), 180);
+});
+
+// ------------------------------------------------------------ rafts that used to stick
+
+test('a raft of stone, sandstone, terracotta or ice is a raft, not the shore', () => {
+  for (const id of ['stone', 'sandstone', 'red_terracotta', 'packed_ice', 'granite', 'snow_block']) {
+    const { set, get } = pond();
+    for (let x = 0; x < 3; x++) for (let z = 0; z < 3; z++) set(x, 0, z, `minecraft:${id}`);
+    const r = scanRaft(get, [0, 0, 0]);
+    assert.ok(r.ok, `${id}: ${r.reason}`);
+    assert.equal(r.cells.length, 9);
+  }
+});
+
+test('a deck wider than the hull (and a bowsprit) does not count as aground', () => {
+  const { set, get } = pond();
+  // A 3x3 hull, two blocks high, with a 7x3 deck on top of it and a bowsprit.
+  for (let x = 0; x < 3; x++) for (let z = 0; z < 3; z++) for (let y = 0; y < 2; y++) set(x, y, z, 'minecraft:oak_planks');
+  for (let x = -2; x < 5; x++) for (let z = 0; z < 3; z++) set(x, 2, z, 'minecraft:oak_planks');
+  for (let x = 5; x < 9; x++) set(x, 2, 1, 'minecraft:oak_fence');
+  const r = scanRaft(get, [0, 0, 0]);
+  assert.ok(r.ok, r.reason);
+  assert.equal(r.cells.length, 18 + 21 + 4);
+});
+
+test('lily pads, sea pickles and reeds do not tie a raft to the shore', () => {
+  const { set, get } = pond();
+  for (let x = 0; x < 3; x++) for (let z = 0; z < 3; z++) set(x, 0, z, 'minecraft:oak_planks');
+  set(3, 0, 1, 'minecraft:lily_pad');
+  set(4, 0, 1, 'minecraft:grass_block');
+  set(1, -1, 3, 'minecraft:sea_pickle');
+  set(1, 0, 3, 'minecraft:sugar_cane');
+  set(1, 0, 4, 'minecraft:dirt');
+  set(1, 1, 1, 'minecraft:poppy');
+  const r = scanRaft(get, [0, 0, 0]);
+  assert.ok(r.ok, r.reason);
+  assert.equal(r.cells.length, 9);
+});
+
+test('a raft resting on sand is still grounded', () => {
+  const { set, get } = pond();
+  set(0, 0, 0, 'minecraft:oak_planks');
+  set(0, -1, 0, 'minecraft:oak_planks');
+  set(0, -2, 0, 'minecraft:oak_planks');
+  assert.equal(scanRaft(get, [0, 0, 0]).reason, 'grounded');
+});
+
+// ------------------------------------------------------------ wheels
+
+const isWheel = (id) => id === 'outboards:wheel_mounted';
+
+/** Flat grass at y 0, with a cobblestone road (x -5..10, z 0..3), and a 3x4 platform on it at y 1. */
+function road({ wheels = true } = {}) {
+  const w = new Map();
+  const set = (x, y, z, id) => w.set(`${x},${y},${z}`, id);
+  for (let x = -5; x <= 10; x++) for (let z = 0; z <= 3; z++) set(x, 0, z, 'minecraft:cobblestone');
+  for (let x = 0; x < 3; x++) for (let z = 0; z < 4; z++) set(x, 1, z, 'minecraft:oak_planks');
+  set(1, 2, 1, 'minecraft:chest');
+  set(1, 1, 4, 'outboards:small_motor_mounted');
+  set(1, 1, -1, 'minecraft:short_grass');
+  if (wheels) for (const z of [0, 3]) { set(-1, 1, z, 'outboards:wheel_mounted'); set(3, 1, z, 'outboards:wheel_mounted'); }
+  const get = (x, y, z) => w.get(`${x},${y},${z}`) ?? (y <= 0 ? 'minecraft:grass_block' : 'minecraft:air');
+  return { set, get };
+}
+
+test('a platform on wheels standing on a road is a vehicle, without the road', () => {
+  const { get } = road();
+  const r = scanVessel(get, [1, 1, 4], isInboard, isWheel);
+  assert.ok(r.ok, r.reason);
+  assert.ok(r.land);
+  assert.equal(r.cells.length, 12 + 1 + 1 + 4);
+  assert.equal(r.wheels.length, 4);
+  assert.ok(r.cells.every((c) => c[1] >= 1));
+});
+
+test('without wheels it stays put, and wheels in the air do not drive', () => {
+  assert.equal(scanVessel(road({ wheels: false }).get, [1, 1, 4], isInboard, isWheel).reason, 'grounded');
+  const { set, get } = road();
+  // Lift it all one block, off the road.
+  const lifted = (x, y, z) => (y === 1 ? (x >= -1 && x <= 3 && z >= -1 && z <= 4 ? 'minecraft:air' : get(x, y, z)) : y >= 2 ? get(x, y - 1, z) : get(x, y, z));
+  assert.equal(scanLand(lifted, [1, 2, 4], isWheel).reason, 'no_ground');
+});
+
+test('on wheels it rolls, and stops when you let go', () => {
+  const v = vessel([motorById('small_motor')], 4 + 18);
+  const s = run(v, 300, { fwd: 1, side: 0 }, { land: true, fuel: true });
+  assert.ok(kmh(s.speed) >= 8, `${kmh(s.speed)} km/h`);
+  const water = run(v, 300, { fwd: 1, side: 0 });
+  assert.ok(s.speed > water.speed);
+  const stopped = run(v, 40, { fwd: 0, side: 0 }, { land: true, fuel: true }, s);
+  assert.equal(stopped.speed, 0);
 });

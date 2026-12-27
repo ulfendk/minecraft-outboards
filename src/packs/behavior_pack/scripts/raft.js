@@ -7,13 +7,15 @@
 // players and animals on the deck are moved with it. Holding A or D long enough turns it a
 // quarter turn. An inboard engine is 24 blocks: only its first one (part 0,0,0, which keeps
 // the fuel) counts as a motor, and it only pushes when the ship has a propeller.
+// On land, a platform with wheels is a vehicle: the motors drive the wheels, it climbs steps
+// of one block and falls down any drop.
 import { BlockPermutation, StructureRotation, StructureSaveMode, system, world } from '@minecraft/server';
 import {
-  MAX_RAFT, REVERSE, rotateQuarter, scanVessel, SHIP_STEP_LIMIT, STEP_LIMIT, step, vectorOf, vessel, waterLevel, WATERY, initial, yawOf,
+  holds, isOpen, MAX_RAFT, REVERSE, rotateQuarter, scanVessel, SHIP_STEP_LIMIT, SOFT, STEP_LIMIT, step, vectorOf, vessel, waterLevel, WATERY, initial, yawOf,
 } from './water.js';
 import { isFuel, refuel } from './fuel.js';
 import {
-  blockAt, driverOf, ENGINE_ID, isHelm, kmh, LOG, motorOfBlock, NS, percent, PROPELLER_ID, readInput, ridersOf, sound, tell,
+  blockAt, driverOf, ENGINE_ID, isHelm, kmh, LOG, motorOfBlock, NS, percent, PROPELLER_ID, readInput, ridersOf, sound, tell, WHEEL_ID,
 } from './util.js';
 import { engineHead, partOf } from './place.js';
 
@@ -66,13 +68,14 @@ function setState(dim, p, state, value) {
 export function startRaft(dim, at, player, { test } = {}) {
   if (busy(dim, at)) return fail(player, 'busy');
   const get = idAt(dim);
-  const found = scanVessel(get, [at.x, at.y, at.z], (id) => !!motorOfBlock(id)?.inboard);
+  const found = scanVessel(get, [at.x, at.y, at.z], (id) => !!motorOfBlock(id)?.inboard, (id) => id === WHEEL_ID);
   if (!found.ok) return fail(player, found.reason);
   const cells = found.cells.map(([x, y, z]) => ({ x, y, z }));
   const motors = [];
   const containers = [];
-  // Blocks that face a way of their own (the engine's blocks, propellers): turned with the raft.
+  // Blocks that face a way of their own (the engine's blocks, propellers, wheels): turned with the raft.
   const faced = [];
+  const wheels = [];
   let helm, propellers = 0;
   for (const c of cells) {
     const block = dim.getBlock(c);
@@ -84,17 +87,24 @@ export function startRaft(dim, at, player, { test } = {}) {
     else if (block.typeId === PROPELLER_ID) {
       propellers++;
       faced.push({ pos: c, facing });
+    } else if (block.typeId === WHEEL_ID) {
+      const w = { pos: c, facing };
+      faced.push(w);
+      wheels.push(w);
     }
     try { if (block.getComponent('minecraft:inventory')) containers.push(c); } catch {}
   }
   if (!motors.length) return fail(player, 'no_motor');
-  if (!propellers && motors.every((m) => m.motor.inboard)) return fail(player, 'no_propeller');
+  const land = !!found.land;
+  // On land, the motors drive the wheels.
+  if (!propellers && !land && motors.every((m) => m.motor.inboard)) return fail(player, 'no_propeller');
   // The motor you clicked (or the engine you clicked a block of) leads.
   const lead = motors.findIndex((m) => key(m.pos) === key(at));
   if (lead > 0) motors.unshift(...motors.splice(lead, 1));
   // The raft goes where its first motor pushes it: the opposite way to its propeller.
   const heading = OPPOSITE[motors[0].facing];
-  const water = waterLevel(get, found.cells);
+  // On land, the blocks it leaves behind are air.
+  const water = land ? -Infinity : waterLevel(get, found.cells);
   // The driver stands behind the wheel, on the deck in front of the motor, or up on the engine.
   const seatAt = helm
     ? add(helm.pos, vectorToPos(OPPOSITE[helm.facing]))
@@ -102,7 +112,7 @@ export function startRaft(dim, at, player, { test } = {}) {
   const seat = dim.spawnEntity(`${NS}:raft_seat`, { x: seatAt.x + 0.5, y: seatAt.y, z: seatAt.z + 0.5 });
   seat.setRotation({ x: 0, y: yawOf(helm ? helm.facing : heading) });
   const raft = {
-    dim, cells, set: new Set(cells.map(key)), motors, containers, faced, propellers, helm, heading, water, seat, test,
+    dim, cells, set: new Set(cells.map(key)), motors, containers, faced, wheels, land, propellers, helm, heading, water, seat, test,
     s: { ...initial(yawOf(heading)) }, progress: 0, turn: 0, blockedAt: -99,
   };
   rafts.set(seat.id, raft);
@@ -112,10 +122,11 @@ export function startRaft(dim, at, player, { test } = {}) {
     const n = motors.length;
     try {
       player.onScreenDisplay.setActionBar({
-        translate: `${NS}.raft.start`,
+        translate: land ? `${NS}.raft.start_land` : `${NS}.raft.start`,
         with: { rawtext: [{ text: String(cells.length) }, n === 1 ? { translate: `${NS}.motors.one` } : { translate: `${NS}.motors.many`, with: [String(n)] }] },
       });
-      player.sendMessage({ rawtext: [{ text: '§e' }, { translate: `${NS}.handbook.raft` }, { text: ':§r ' }, { translate: `${NS}.controls.raft` }] });
+      const kind = land ? 'land' : 'raft';
+      player.sendMessage({ rawtext: [{ text: '§e' }, { translate: `${NS}.handbook.${kind}` }, { text: ':§r ' }, { translate: `${NS}.controls.${kind}` }] });
     } catch {}
   }
   sound(dim, 'random.anvil_use', at, 0.4, 1.6);
@@ -136,11 +147,12 @@ function fail(player, reason) {
 export function moor(raft) {
   rafts.delete(raft.seat.id);
   for (const m of raft.motors) setState(raft.dim, m.pos, `${NS}:fuel`, Math.ceil(Math.max(0, m.fuel)));
+  const done = raft.land ? `${NS}.raft.parked` : `${NS}.raft.moored`;
   try {
-    for (const r of ridersOf(raft.seat)) tell(r, `${NS}.raft.moored`);
+    for (const r of ridersOf(raft.seat)) tell(r, done);
     raft.seat.remove();
   } catch {}
-  if (raft.driver) tell(raft.driver, `${NS}.raft.moored`);
+  if (raft.driver) tell(raft.driver, done);
 }
 
 // ------------------------------------------------------------ moving the blocks
@@ -160,8 +172,12 @@ function plan(raft, { d, q }) {
   };
 }
 
-/** Is there room where the raft would go, and water under it? 'ok', 'blocked' or 'aground'. */
-function check(raft, map) {
+/**
+ * Is there room where the raft would go, and water under it? 'ok', 'blocked' or 'aground'.
+ * On land: room, and no wheel over water ('no_ground'); with stand, a wheel must stand on
+ * something there (climbing a step).
+ */
+function check(raft, map, { stand } = {}) {
   const get = idAt(raft.dim);
   const next = new Set();
   for (const c of raft.cells) next.add(key(map(c)));
@@ -169,19 +185,41 @@ function check(raft, map) {
     const n = map(c);
     if (raft.set.has(key(n))) continue;
     const id = get(n.x, n.y, n.z);
-    if (id === undefined) return 'blocked';
-    if (id !== 'minecraft:air' && !WATERY.test(id)) return 'blocked';
+    if (id === undefined || !isOpen(id)) return 'blocked';
+    // On wheels it doesn't drive into water.
+    if (raft.land && WATERY.test(id)) return 'blocked';
   }
-  // The bottom of every column must still be over (or in) water.
+  if (raft.land) {
+    let stands = false;
+    for (const w of raft.wheels) {
+      const n = map(w.pos);
+      if (next.has(key({ ...n, y: n.y - 1 }))) continue;
+      const under = get(n.x, n.y - 1, n.z);
+      if (WATERY.test(under ?? '')) return 'no_ground';
+      // (Where the raft is now counts as empty: it is moving away.)
+      if (holds(under) && !raft.set.has(key({ ...n, y: n.y - 1 }))) stands = true;
+    }
+    return stand && !stands ? 'blocked' : 'ok';
+  }
+  // The bottom of every column must still be over (or in) water; a column hanging over the
+  // side (air under it) doesn't count.
   let bottoms = 0, wet = 0;
   for (const c of raft.cells) {
     const n = map(c);
     const below = { x: n.x, y: n.y - 1, z: n.z };
     if (next.has(key(below))) continue;
+    const under = get(below.x, below.y, below.z) ?? 'minecraft:air';
+    if (under === 'minecraft:air' || SOFT.test(under)) continue;
     bottoms++;
-    if (WATERY.test(get(below.x, below.y, below.z) ?? '')) wet++;
+    if (WATERY.test(under)) wet++;
   }
   return wet >= bottoms / 2 ? 'ok' : 'aground';
+}
+
+/** On land: does any wheel stand on something? */
+function standing(raft) {
+  const get = idAt(raft.dim);
+  return raft.wheels.some((w) => !raft.set.has(key({ ...w.pos, y: w.pos.y - 1 })) && holds(get(w.pos.x, w.pos.y - 1, w.pos.z)));
 }
 
 function bounds(cells) {
@@ -237,7 +275,7 @@ function clear(raft, cells) {
 /** Moves the raft's blocks (and everyone on it) one block on, or a quarter turn round. */
 function shift(raft, move) {
   const { map } = plan(raft, move);
-  const result = check(raft, map);
+  const result = check(raft, map, move);
   if (result !== 'ok') return result;
   const dim = raft.dim;
   const sm = world.structureManager;
@@ -279,7 +317,7 @@ function shift(raft, move) {
   if (q) clear(raft, raft.cells);
   for (const { t, name, structure } of copies) {
     const a = map(t.min), b = map(t.max);
-    const at = { x: Math.min(a.x, b.x), y: t.min.y, z: Math.min(a.z, b.z) };
+    const at = { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), z: Math.min(a.z, b.z) };
     sm.place(structure, dim, at, { rotation: ROTATIONS[q], includeEntities: false, waterlogged: false });
     try { sm.delete(name); } catch {}
   }
@@ -363,11 +401,11 @@ function drive(raft, now) {
     raft.driver = driver;
   }
   const input = raft.test ?? readInput(driver);
-  // An inboard engine without a propeller just runs.
-  const fuelled = raft.motors.filter((m) => m.fuel > 0 && (raft.propellers || !m.motor.inboard));
+  // An inboard engine without a propeller just runs (on land, it drives the wheels).
+  const fuelled = raft.motors.filter((m) => m.fuel > 0 && (raft.propellers || raft.land || !m.motor.inboard));
   const v = vessel(fuelled.map((m) => m.motor), 4 + raft.cells.length);
   const yaw0 = yawOf(raft.heading);
-  const s = step({ ...raft.s, yaw: yaw0 }, input, v, { afloat: true, fuel: fuelled.length > 0 });
+  const s = step({ ...raft.s, yaw: yaw0 }, input, v, { afloat: !raft.land, land: raft.land, fuel: fuelled.length > 0 });
   const limit = raft.cells.length > MAX_RAFT ? SHIP_STEP_LIMIT : STEP_LIMIT;
   s.speed = Math.max(-limit * REVERSE, Math.min(limit, s.speed));
   // Quarter turns: count up how far it would have turned.
@@ -386,6 +424,8 @@ function drive(raft, now) {
   }
 
   let result = 'ok';
+  // On land, with nothing under the wheels, it falls (a block a tick).
+  if (raft.land && !standing(raft)) shift(raft, { d: { x: 0, y: -1, z: 0 } });
   if (Math.abs(raft.turn) >= 90) {
     result = shift(raft, { q: raft.turn > 0 ? 1 : -1 });
     raft.turn = 0;
@@ -395,6 +435,11 @@ function drive(raft, now) {
       const sign = Math.sign(raft.progress);
       const [x, , z] = vectorOf(raft.heading);
       result = shift(raft, { d: { x: x * sign, y: 0, z: z * sign } });
+      // On land, up a step of one block.
+      if (raft.land && result === 'blocked') {
+        result = shift(raft, { d: { x: x * sign, y: 1, z: z * sign }, stand: true });
+        if (result === 'blocked' && check(raft, plan(raft, { d: { x: x * sign, y: 2, z: z * sign } }).map) === 'ok') result = 'too_steep';
+      }
       raft.progress -= sign;
     }
   }

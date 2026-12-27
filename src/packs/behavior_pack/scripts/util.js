@@ -9,6 +9,7 @@ export const OUTBOARDS = MOTORS.filter((m) => !m.inboard);
 /** The block every part of the inboard engine is. */
 export const ENGINE_ID = `${NS}:${MOTORS.find((m) => m.inboard).id}_mounted`;
 export const PROPELLER_ID = `${NS}:propeller_mounted`;
+export const WHEEL_ID = `${NS}:wheel_mounted`;
 export const BOAT_BY_TYPE = Object.fromEntries(BOATS.map((b) => [`${NS}:${b.id}`, b]));
 export const boatOf = (entity) => BOAT_BY_TYPE[entity?.typeId];
 /** The motor a mounted-motor block holds ('outboards:small_motor_mounted' -> small motor). */

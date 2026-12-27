@@ -13,6 +13,7 @@ import dk.ulfen.outboards.raft.MotorBlock;
 import dk.ulfen.outboards.raft.MotorItem;
 import dk.ulfen.outboards.raft.PropellerBlock;
 import dk.ulfen.outboards.raft.RaftEntity;
+import dk.ulfen.outboards.raft.WheelBlock;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.fabricmc.fabric.api.object.builder.v1.entity.FabricDefaultAttributeRegistry;
 import net.minecraft.core.Registry;
@@ -49,6 +50,8 @@ public final class ModRegistry {
 	public static HelmBlock HELM;
 	public static PropellerBlock PROPELLER;
 	public static Item PROPELLER_ITEM;
+	public static WheelBlock WHEEL;
+	public static Item WHEEL_ITEM;
 	public static Item HELM_ITEM;
 	public static Item HANDBOOK;
 
@@ -122,6 +125,10 @@ public final class ModRegistry {
 		PROPELLER = Registry.register(BuiltInRegistries.BLOCK, propKey, new PropellerBlock(BlockBehaviour.Properties.of()
 			.setId(propKey).mapColor(MapColor.METAL).strength(0.6F).sound(SoundType.METAL).noOcclusion()));
 		PROPELLER_ITEM = item("propeller", p -> new BlockItem(PROPELLER, p), new Item.Properties().stacksTo(16));
+		ResourceKey<Block> wheelKey = ResourceKey.create(Registries.BLOCK, id("wheel_mounted"));
+		WHEEL = Registry.register(BuiltInRegistries.BLOCK, wheelKey, new WheelBlock(BlockBehaviour.Properties.of()
+			.setId(wheelKey).mapColor(MapColor.COLOR_BLACK).strength(0.6F).sound(SoundType.METAL).noOcclusion()));
+		WHEEL_ITEM = item("wheel", p -> new BlockItem(WHEEL, p), new Item.Properties().stacksTo(16));
 		ResourceKey<Block> helmKey = ResourceKey.create(Registries.BLOCK, id("helm"));
 		HELM = Registry.register(BuiltInRegistries.BLOCK, helmKey, new HelmBlock(BlockBehaviour.Properties.of()
 			.setId(helmKey).mapColor(MapColor.WOOD).strength(1.0F).sound(SoundType.WOOD).noOcclusion()));
@@ -134,6 +141,7 @@ public final class ModRegistry {
 			.displayItems((params, out) -> {
 				MOTOR_ITEMS.values().forEach(out::accept);
 				out.accept(PROPELLER_ITEM);
+				out.accept(WHEEL_ITEM);
 				out.accept(HELM_ITEM);
 				out.accept(HANDBOOK);
 			})

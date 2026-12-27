@@ -1,15 +1,18 @@
 // Clamping a motor onto a raft: use the motor on the side of a deck block and it is
 // mounted in the water there, its propeller pointing away from the raft. A propeller and
-// shaft goes on the same way, below a ship's stern. The inboard engine is built of 2 x 2 x 6
+// shaft goes on the same way, below a ship's stern, and so does a wheel, on the side of a
+// platform on land. The inboard engine is built of 2 x 2 x 6
 // blocks in a ship's hull, reaching ahead of the player, its propeller end at the back; break
 // any of its blocks and the whole engine comes away. (Using a motor on a boat is handled in
 // boat.js.)
 import { BlockPermutation, ItemStack, system, world } from '@minecraft/server';
-import { dirOf, DIRS, engineCells, engineOrigin } from './water.js';
+import { dirOf, DIRS, engineCells, engineOrigin, SOFT } from './water.js';
 import { consume, ENGINE_ID, isCreative, MOTOR_BY_ID, NS, sound, tell } from './util.js';
 
 const FACES = { North: [0, 0, -1, 'north'], South: [0, 0, 1, 'south'], East: [1, 0, 0, 'east'], West: [-1, 0, 0, 'west'], Up: [0, 1, 0], Down: [0, -1, 0] };
 const OPEN = /^minecraft:(air|water|flowing_water|seagrass|tall_seagrass)$/;
+/** Room for a wheel: open, or a plant (SOFT). */
+const roomFor = (id, faced) => OPEN.test(id) || (faced === 'wheel' && SOFT.test(id));
 const BEHIND = (dir) => DIRS[(DIRS.indexOf(dir) + 2) % 4];
 const PART = ['px', 'py', 'pz'].map((k) => `${NS}:${k}`);
 const lastUse = new Map();
@@ -18,9 +21,12 @@ export function mountMotor(dim, at, motorId, facing) {
   dim.getBlock(at).setPermutation(BlockPermutation.resolve(`${NS}:${motorId}_mounted`, { [`${NS}:facing`]: facing, [`${NS}:fuel`]: 0 }));
 }
 
-export function mountPropeller(dim, at, facing) {
-  dim.getBlock(at).setPermutation(BlockPermutation.resolve(`${NS}:propeller_mounted`, { [`${NS}:facing`]: facing }));
+/** A propeller and shaft, or a wheel ('propeller' or 'wheel'), facing away from the block it is fitted to. */
+export function mountFaced(dim, at, id, facing) {
+  dim.getBlock(at).setPermutation(BlockPermutation.resolve(`${NS}:${id}_mounted`, { [`${NS}:facing`]: facing }));
 }
+
+export const mountPropeller = (dim, at, facing) => mountFaced(dim, at, 'propeller', facing);
 
 /** Which part of the engine a block of it is: [px, py, pz]. */
 export const partOf = (permutation) => PART.map((s) => permutation.getState(s) ?? 0);
@@ -88,16 +94,16 @@ export function registerMotorItem(itemComponentRegistry) {
             if (!placeEngine(dim, at, BEHIND(look))) return tell(player, `${NS}.engine_no_room`);
           } else {
             const target = dim.getBlock(at);
-            if (!target || !OPEN.test(target.typeId)) return;
-            // The propeller points away from the block it is clamped to; on top of a block, the way you look.
-            if (id === 'propeller') mountPropeller(dim, at, faceDir ?? look);
+            if (!target || !roomFor(target.typeId, id)) return;
+            // The propeller (or the wheel) faces away from the block it is clamped to; on top of a block, the way you look.
+            if (id === 'propeller' || id === 'wheel') mountFaced(dim, at, id, faceDir ?? look);
             else mountMotor(dim, at, id, faceDir ?? look);
           }
         } catch {
           return;
         }
         sound(dim, 'random.anvil_use', at, 0.5, inboard ? 0.7 : 1.4);
-        tell(player, inboard ? `${NS}.inboard_placed` : id === 'propeller' ? `${NS}.propeller_fitted` : `${NS}.attached`);
+        tell(player, inboard ? `${NS}.inboard_placed` : id === 'propeller' ? `${NS}.propeller_fitted` : id === 'wheel' ? `${NS}.wheel_fitted` : `${NS}.attached`);
         consume(player);
       });
     },

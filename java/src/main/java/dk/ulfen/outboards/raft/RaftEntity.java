@@ -58,7 +58,7 @@ import org.joml.Vector3f;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A raft under way. When it casts off, its blocks are taken out of the world (chests keep
+ * A raft under way (or a vehicle on wheels, on land). When it casts off, its blocks are taken out of the world (chests keep
  * what is in them) and shown as block displays that this entity moves and turns smoothly,
  * steered by the driver with {@link Water} (the same model as boats and the Bedrock add-on).
  * Players and animals on the deck ride along. When the driver gets off (sneak), the raft is
@@ -106,6 +106,10 @@ public class RaftEntity extends Entity {
 	private Water.State state = Water.State.initial(0);
 	/** Inboard engines push only when the ship has a propeller. */
 	private boolean propeller;
+	/** A vehicle on wheels, on land. */
+	private boolean land;
+	/** Where the last fit() put it (on land it climbs steps). */
+	private double fitY;
 	private boolean restored, moored;
 	private int blockedAt = -99, hudAfter;
 	/** The selftest drives a raft without anyone on it. */
@@ -154,7 +158,7 @@ public class RaftEntity extends Entity {
 		// Any block of an engine: start from its first block.
 		if (level.getBlockState(at).getBlock() instanceof InboardBlock ib) at = ib.head(level.getBlockState(at), at);
 		Water.Getter get = (x, y, z) -> idAt(level, new BlockPos(x, y, z));
-		Water.Scan scan = Water.scanVessel(get, new Water.Cell(at.getX(), at.getY(), at.getZ()), RaftEntity::inboardId);
+		Water.Scan scan = Water.scanVessel(get, new Water.Cell(at.getX(), at.getY(), at.getZ()), RaftEntity::inboardId, RaftEntity::wheelId);
 		if (!scan.ok()) return fail(player, scan.reason());
 		BlockPos firstMotor = null, helm = null;
 		boolean propeller = false, outboard = false, leadInboard = false;
@@ -177,13 +181,16 @@ public class RaftEntity extends Entity {
 			minY = Math.min(minY, c.y());
 		}
 		if (firstMotor == null) return fail(player, "no_motor");
-		if (!propeller && !outboard) return fail(player, "no_propeller");
+		// On land, the motors drive the wheels.
+		if (!propeller && !outboard && !scan.land()) return fail(player, "no_propeller");
 		int px = Math.floorDiv(minX + maxX, 2), pz = Math.floorDiv(minZ + maxZ, 2);
 		// The raft goes where its motor pushes it: the opposite way to the propeller.
 		Direction heading = opposite(level.getBlockState(firstMotor).getValue(MotorBlock.FACING));
 		RaftEntity raft = new RaftEntity(ModRegistry.RAFT, level);
 		raft.propeller = propeller;
-		raft.water = Water.waterLevel(get, scan.cells());
+		raft.land = scan.land();
+		// On land, the blocks it leaves behind are air.
+		raft.water = raft.land ? Integer.MIN_VALUE : Water.waterLevel(get, scan.cells());
 		raft.heading0 = heading.toYRot();
 		raft.state = Water.State.initial(raft.heading0);
 		raft.snapTo(px + 0.5, minY, pz + 0.5, 0, 0);
@@ -225,9 +232,10 @@ public class RaftEntity extends Entity {
 				: firstMotor.relative(heading).above();
 			raft.seats.put(player.getUUID(), new Vec3(seat.getX() - px, seat.getY() - minY, seat.getZ() - pz));
 			player.startRiding(raft, true, true);
-			player.sendOverlayMessage(Component.translatable("outboards.raft.start", raft.parts.size(), motorsText(raft.motorCount())));
-			player.sendSystemMessage(Component.empty().append(Component.translatable("outboards.handbook.raft").withStyle(ChatFormatting.YELLOW))
-				.append(": ").append(Component.translatable("outboards.controls.java.raft")));
+			String kind = raft.land ? "land" : "raft";
+			player.sendOverlayMessage(Component.translatable(raft.land ? "outboards.raft.start_land" : "outboards.raft.start", raft.parts.size(), motorsText(raft.motorCount())));
+			player.sendSystemMessage(Component.empty().append(Component.translatable("outboards.handbook." + kind).withStyle(ChatFormatting.YELLOW))
+				.append(": ").append(Component.translatable("outboards.controls.java." + kind)));
 		}
 		AABB deck = new AABB(minX - px - 0.5, 0, minZ - pz - 0.5, maxX - px + 0.5, top + 2, maxZ - pz + 0.5).move(raft.position());
 		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, deck, e -> !e.isPassenger() && e != player)) {
@@ -244,6 +252,11 @@ public class RaftEntity extends Entity {
 		if (id == null) return false;
 		for (MotorSpec m : ModRegistry.MOTORS) if (m.inboard && id.equals("outboards:" + m.id + "_mounted")) return true;
 		return false;
+	}
+
+	/** Is this block id a wheel? */
+	private static boolean wheelId(@Nullable String id) {
+		return "outboards:wheel_mounted".equals(id);
 	}
 
 	/**
@@ -329,22 +342,27 @@ public class RaftEntity extends Entity {
 			if (!p.motor() || p.fuel <= 0) continue;
 			MotorSpec m = ((MotorBlock) p.state.getBlock()).motor();
 			// An inboard engine without a propeller just runs.
-			if (!m.inboard || propeller) running.add(m);
+			if (!m.inboard || propeller || land) running.add(m);
 		}
 		Water.Vessel v = Water.vessel(running, 4 + parts.size());
 		Water.State s0 = state;
 		s0.yaw = heading();
-		Water.State s = Water.step(s0, in, v, new Water.Env(true, !running.isEmpty()));
+		Water.State s = Water.step(s0, in, v, new Water.Env(!land, !running.isEmpty(), land));
+		// On land: with nothing under the wheels and room below, it falls.
+		if (land && !standing(level, this.getX(), this.getY(), this.getZ(), this.getYRot())
+			&& checkLand(level, this.getX(), this.getY() - 1, this.getZ(), this.getYRot()) == null) {
+			this.setPos(this.getX(), this.getY() - 1, this.getZ());
+		}
 		double nx = this.getX() + s.vx, nz = this.getZ() + s.vz;
 		float turned = (float) (s.yaw - heading0);
-		String blocked = check(level, nx, nz, turned);
+		String blocked = fit(level, nx, nz, turned);
 		if (blocked != null) {
 			// Try going on without turning, then turning on the spot.
-			if (check(level, nx, nz, this.getYRot()) == null) {
+			if (fit(level, nx, nz, this.getYRot()) == null) {
 				turned = this.getYRot();
 				s.yaw = heading();
 				blocked = null;
-			} else if (check(level, this.getX(), this.getZ(), turned) == null) {
+			} else if (fit(level, this.getX(), this.getZ(), turned) == null) {
 				nx = this.getX();
 				nz = this.getZ();
 				s.speed = 0;
@@ -365,7 +383,7 @@ public class RaftEntity extends Entity {
 			}
 		} else {
 			this.yRotO = this.getYRot();
-			this.setPos(nx, this.getY(), nz);
+			this.setPos(nx, fitY, nz);
 			this.setYRot(turned);
 		}
 		if (this.tickCount % displayEvery() == 0) placeDisplays();
@@ -403,8 +421,27 @@ public class RaftEntity extends Entity {
 		}
 	}
 
+	/** Air, water or a plant: room for a block of the raft. */
 	private static boolean open(@Nullable String id) {
-		return id != null && (id.equals("minecraft:air") || id.equals("minecraft:cave_air") || Water.WATERY.matcher(id).matches());
+		return Water.isOpen(id);
+	}
+
+	/**
+	 * Null if it fits at x, z turned yaw (afloat, or on land standing or climbing a step), or why
+	 * not; fitY is the level it goes at.
+	 */
+	private @Nullable String fit(ServerLevel level, double x, double z, float yaw) {
+		double y = this.getY();
+		fitY = y;
+		if (!land) return check(level, x, z, yaw);
+		String b = checkLand(level, x, y, z, yaw);
+		if (!"blocked".equals(b)) return b;
+		// A step: one block up, if the wheels stand on it there.
+		if (checkLand(level, x, y + 1, z, yaw) == null && standing(level, x, y + 1, z, yaw)) {
+			fitY = y + 1;
+			return null;
+		}
+		return checkLand(level, x, y + 2, z, yaw) == null ? "too_steep" : "blocked";
 	}
 
 	/** Null if the raft fits there and floats, or why not: "blocked" or "aground". */
@@ -416,11 +453,45 @@ public class RaftEntity extends Entity {
 			BlockPos pos = BlockPos.containing(c.x, c.y + 0.5, c.z);
 			if (!open(idAt(level, pos))) return "blocked";
 			if (!columnsBelow.contains(key(p.ox, p.oy - 1, p.oz))) {
+				// Hanging over the side (air under it): doesn't count either way.
+				String under = idAt(level, pos.below());
+				if (under == null || under.equals("minecraft:air") || Water.soft(under)) continue;
 				bottoms++;
-				if (Water.WATERY.matcher(String.valueOf(idAt(level, pos.below()))).matches()) wet++;
+				if (Water.WATERY.matcher(under).matches()) wet++;
 			}
 		}
 		return wet >= bottoms / 2.0 ? null : "aground";
+	}
+
+	/** On land: null if every block has room at x, y, z turned yaw and no wheel is over water, or why not. */
+	private @Nullable String checkLand(ServerLevel level, double x, double y, double z, float yaw) {
+		Vec3 at = new Vec3(x, y, z);
+		for (Part p : parts) {
+			Vec3 c = cellCentre(p, at, yaw);
+			String id = idAt(level, BlockPos.containing(c.x, c.y + 0.5, c.z));
+			if (!open(id) || Water.WATERY.matcher(id).matches()) return "blocked";
+		}
+		for (Part p : parts) {
+			if (!(p.state.getBlock() instanceof WheelBlock)) continue;
+			Vec3 c = cellCentre(p, at, yaw);
+			if (Water.WATERY.matcher(String.valueOf(idAt(level, BlockPos.containing(c.x, c.y - 0.5, c.z)))).matches()) return "no_ground";
+		}
+		return null;
+	}
+
+	/** On land: does any wheel stand on something at x, y, z turned yaw? */
+	private boolean standing(ServerLevel level, double x, double y, double z, float yaw) {
+		Vec3 at = new Vec3(x, y, z);
+		for (Part p : parts) {
+			if (!(p.state.getBlock() instanceof WheelBlock)) continue;
+			Vec3 c = cellCentre(p, at, yaw);
+			if (Water.holds(idAt(level, BlockPos.containing(c.x, c.y - 0.5, c.z)))) return true;
+		}
+		return false;
+	}
+
+	public boolean onLand() {
+		return land;
 	}
 
 	// ------------------------------------------------------------ mooring
@@ -468,7 +539,7 @@ public class RaftEntity extends Entity {
 			level.updateNeighborsAt(pos, shaped.getBlock(), null);
 		}
 		for (Part p : parts) if (p.display != null) p.display.discard();
-		for (Entity e : this.getPassengers()) if (e instanceof ServerPlayer sp) sp.sendOverlayMessage(Component.translatable("outboards.raft.moored"));
+		for (Entity e : this.getPassengers()) if (e instanceof ServerPlayer sp) sp.sendOverlayMessage(Component.translatable(land ? "outboards.raft.parked" : "outboards.raft.moored"));
 		this.ejectPassengers();
 		this.discard();
 	}
@@ -607,6 +678,7 @@ public class RaftEntity extends Entity {
 		root.put("Parts", list);
 		root.putInt("Water", water);
 		root.putFloat("Heading", heading0);
+		root.putBoolean("Land", land);
 		out.store("Raft", CompoundTag.CODEC, root);
 	}
 
@@ -624,6 +696,7 @@ public class RaftEntity extends Entity {
 			}
 			water = root.getIntOr("Water", 0);
 			heading0 = root.getFloatOr("Heading", 0);
+			land = root.getBooleanOr("Land", false);
 		});
 		restored = true;
 	}

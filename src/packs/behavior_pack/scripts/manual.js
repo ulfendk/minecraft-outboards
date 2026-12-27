@@ -1,4 +1,5 @@
-// The Outboard Handbook: how to fit motors to boats, rafts and ships, fuel, and a page per motor.
+// The Outboard Handbook: how to fit motors to boats, rafts, ships and vehicles on wheels,
+// fuel, and a page per motor.
 import { ItemStack, system, world } from '@minecraft/server';
 import { ActionFormData } from '@minecraft/server-ui';
 import { MOTORS } from './data.js';
@@ -6,7 +7,7 @@ import { BOAT_MASS, topSpeed, vessel } from './water.js';
 import { NS } from './util.js';
 
 const GIVEN = `${NS}:handbook_given`;
-const PAGES = ['boat', 'raft', 'ship', 'fuel'];
+const PAGES = ['boat', 'raft', 'ship', 'land', 'fuel'];
 
 function openIndex(player) {
   const form = new ActionFormData().title({ translate: `${NS}.handbook.title` }).body({ translate: `${NS}.handbook.intro` });

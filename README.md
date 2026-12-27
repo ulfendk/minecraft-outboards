@@ -1,6 +1,6 @@
 # Outboards
 
-Outboard motors for Minecraft – a **Bedrock add-on** and a **Java Edition mod (Fabric)**. Clamp a motor onto a boat, or onto a raft you build out of any blocks, fill it up and set off.
+Outboard motors for Minecraft – a **Bedrock add-on** and a **Java Edition mod (Fabric)**. Clamp a motor onto a boat, or onto a raft you build out of any blocks, fill it up and set off – or put wheels on a platform and drive it over land.
 
 **Website (English and Danish):** https://ulfendk.github.io/minecraft-outboards/ · part of [all our mods](https://ulfendk.github.io/minecraft-index/)
 
@@ -13,6 +13,7 @@ Outboard motors for Minecraft – a **Bedrock add-on** and a **Java Edition mod 
 | Outboard Motor (90 hp) | 72 km/h | coal, charcoal, blaze rods |
 | Electric Trolling Motor | 22 km/h, silent | redstone |
 | Inboard Engine (20,000 hp), 2×6×2 blocks, with a Propeller and Shaft | ships up to 4,096 blocks (not on boats) | coal blocks, lava, blaze rods |
+| Wheel | any motor drives a platform on land | – |
 
 - **Motorboats:** use a motor on any wooden boat or a bamboo raft in the water. Right-click it with fuel to fill it up, get in and press W. Sneak + right-click with an empty hand to take the motor off.
 - **Rafts:** build anything on the water, up to 256 blocks, not touching the shore or the bottom. Use a motor on the side of a deck block to clamp it on at the water line, fill it up and right-click it (or a ship's wheel on the deck) to cast off. Sneak to stop and moor. Every motor on the raft pushes; chests keep what is in them; players and animals on deck come along.
@@ -20,12 +21,15 @@ Outboard motors for Minecraft – a **Bedrock add-on** and a **Java Edition mod 
   - **Bedrock:** the raft is moved a block at a time with structures, and turns in quarter turns while you hold A or D.
 - **Ships:** place an Inboard Engine inside the hull, facing the way you want to go. It is built 2 blocks wide, 2 high and 6 long ahead of you. Then fit a Propeller and Shaft on the stern at or below the water line. With an engine aboard, a raft may have up to 4,096 blocks. Fill the engine up and right-click it (or the ship's wheel) to cast off. One engine drives 1,000 blocks at full speed (36 km/h); fit more for bigger ships.
 
+- **On wheels:** build a platform of any blocks on land and use a Wheel on the side of its bottom blocks (one on each side). Put any motor or engine on it, fill it up and right-click it (or a ship's wheel) to drive. It climbs steps of one block, rolls down any drop and stops at water; only the wheels may touch the ground, so it can stand on grass or on a road. Sneak to stop and park.
+
 ### Controls
 
 | | Bedrock | Java |
 |---|---|---|
 | Motorboat | W throttle · S slow down/reverse · A/D steer · Sneak get out | same, Shift to get out |
 | Raft | W/S · hold A/D: quarter turn · Sneak: stop and moor | W/S · A/D steer · Shift: stop and moor |
+| On wheels | W/S (S brakes) · hold A/D: quarter turn · Sneak: stop and park | W/S (S brakes) · A/D steer · Shift: stop and park |
 
 ## Install
 
@@ -49,11 +53,11 @@ cd java && ./gradlew build runGameTest   # Java mod + game tests (after npm run 
 |---|---|
 | `src/motors.mjs` | the motors (four outboards and the inboard engine): thrust, top speed, fuel, recipes, models |
 | `src/boats.mjs` | motorboats (one per wood) |
-| `src/blocks.mjs` | mounted motors, the inboard engine and the ship's wheel (Bedrock geometry and Java block models) |
-| `src/lib/water.mjs` | the water model and the raft scanner, shared by the build, the Bedrock scripts and the tests; `java/.../Water.java` is a line-for-line port |
+| `src/blocks.mjs` | mounted motors, the inboard engine, the propeller, the wheel and the ship's wheel (Bedrock geometry and Java block models) |
+| `src/lib/water.mjs` | the water (and land) model and the raft and vehicle scanners, shared by the build, the Bedrock scripts and the tests; `java/.../Water.java` is a line-for-line port |
 | `src/lang.mjs`, `src/i18n.mjs` | in-game texts and website texts, English and Danish |
 | `src/packs/behavior_pack/scripts/` | Bedrock scripts: `boat.js`, `raft.js`, `place.js`, `fuel.js`, `manual.js`, `selftest.js` |
-| `java/` | the Fabric mod: `MotorboatEntity`, `RaftEntity`, `MotorBlock`, `InboardBlock`, `PropellerBlock`, `HelmBlock` |
+| `java/` | the Fabric mod: `MotorboatEntity`, `RaftEntity`, `MotorBlock`, `InboardBlock`, `PropellerBlock`, `WheelBlock`, `HelmBlock` |
 | `tools/` | build, validate, package, preview, site, release notes, BDS test |
 
 ## Releases

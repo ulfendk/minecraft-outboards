@@ -1,16 +1,17 @@
 import { ItemStack, system, world } from '@minecraft/server';
 import { ITEMS } from './data.js';
 import { fuelOf, setFuel, testDrive } from './boat.js';
-import { mountMotor, mountPropeller, partOf, placeEngine } from './place.js';
+import { mountFaced, mountMotor, mountPropeller, partOf, placeEngine } from './place.js';
 import { moor, startRaft } from './raft.js';
-import { ENGINE_ID, LOG, NS, PROPELLER_ID } from './util.js';
+import { ENGINE_ID, LOG, NS, PROPELLER_ID, WHEEL_ID } from './util.js';
 
 const at = (ticks, fn) => new Promise((resolve) => system.runTimeout(() => { try { fn(); } catch (e) { console.warn(`${LOG} selftest ${e}`); } resolve(); }, ticks));
 
 /**
  * Used by tools/bds-test.sh: checks that every motorboat and item exists, then drives a
  * motorboat across a pond, sends a raft (with a chest on it) forward and round a corner, and
- * sails a ship of more than 256 blocks with an inboard engine.
+ * sails a ship of more than 256 blocks with an inboard engine, casts off a stone raft with an
+ * overhanging deck, and drives a platform on wheels up and down a step.
  * Message = space-separated expected entity ids.
  */
 export async function selfTest(message) {
@@ -175,6 +176,80 @@ export async function selfTest(message) {
     // Nothing spilt from the chests on the way (the raft's and the ship's).
     const dropped = dim.getEntities({ type: 'minecraft:item', location: { x: S.x + L / 2, y: S.y, z: S.z }, maxDistance: 80 });
     if (dropped.length) problems.push(`${dropped.length} items dropped while the raft and the ship sailed: ${dropped.map((e) => { const it = e.getComponent('minecraft:item')?.itemStack; return `${it?.typeId}x${it?.amount}@${Math.floor(e.location.x)},${Math.floor(e.location.y)},${Math.floor(e.location.z)}`; }).join(' ')}`);
+  });
+
+  // 4. A raft of stone with a deck hanging over the side and a lily pad by it casts off.
+  const R = { x: 30, y: -61, z: -45 };
+  dim.runCommand(`fill ${R.x} ${R.y} ${R.z} ${R.x + 2} ${R.y} ${R.z + 2} stone`);
+  dim.runCommand(`fill ${R.x - 2} ${R.y + 1} ${R.z + 1} ${R.x + 4} ${R.y + 1} ${R.z + 1} sandstone`);
+  // A bowsprit over the water, with air under it.
+  dim.runCommand(`setblock ${R.x + 4} ${R.y + 2} ${R.z + 1} sandstone`);
+  dim.runCommand(`fill ${R.x + 5} ${R.y + 2} ${R.z + 1} ${R.x + 7} ${R.y + 2} ${R.z + 1} oak_fence`);
+  try { dim.runCommand(`setblock ${R.x + 3} ${R.y} ${R.z} waterlily`); } catch { dim.runCommand(`setblock ${R.x + 3} ${R.y} ${R.z} lily_pad`); }
+  const stoneMotor = { x: R.x + 1, y: R.y, z: R.z - 1 };
+  mountMotor(dim, stoneMotor, 'small_motor', 'north');
+  await at(5, () => {
+    const r = startRaft(dim, stoneMotor, null, { test: { fwd: 0, side: 0 } });
+    if (!r || r.failed) problems.push(`the stone raft did not start (${r?.failed})`);
+    else {
+      if (r.cells.length !== 9 + 7 + 1 + 3 + 1) problems.push(`the stone raft has ${r.cells.length} blocks, expected 21`);
+      moor(r);
+    }
+  });
+
+  // 5. A platform on four wheels on the grass (at y -61), with a 15 hp motor at the west end,
+  //    drives east, climbs a step of stone one block high, rolls off the end of it and parks.
+  const V = { x: 0, y: -60, z: 5 };
+  dim.runCommand(`fill ${V.x} ${V.y} ${V.z} ${V.x + 3} ${V.y} ${V.z + 2} oak_planks`);
+  dim.runCommand(`fill ${V.x + 10} ${V.y} ${V.z - 3} ${V.x + 12} ${V.y} ${V.z + 5} stone`);
+  dim.runCommand(`setblock ${V.x + 7} ${V.y} ${V.z + 1} poppy`);
+  dim.runCommand(`setblock ${V.x + 1} ${V.y + 1} ${V.z + 1} chest`);
+  dim.getBlock({ x: V.x + 1, y: V.y + 1, z: V.z + 1 }).getComponent('minecraft:inventory').container.addItem(new ItemStack('minecraft:gold_ingot', 4));
+  for (const x of [V.x, V.x + 3]) {
+    mountFaced(dim, { x, y: V.y, z: V.z - 1 }, 'wheel', 'north');
+    mountFaced(dim, { x, y: V.y, z: V.z + 3 }, 'wheel', 'south');
+  }
+  const carMotor = { x: V.x - 1, y: V.y, z: V.z + 1 };
+  mountMotor(dim, carMotor, 'medium_motor', 'west');
+  const cm = dim.getBlock(carMotor);
+  cm.setPermutation(cm.permutation.withState(`${NS}:fuel`, 12));
+  let car, climbed = false;
+  await at(5, () => {
+    car = startRaft(dim, carMotor, null, { test: { fwd: 1, side: 0 } });
+    if (!car || car.failed) problems.push(`the vehicle did not start (${car?.failed})`);
+    else if (!car.land) problems.push('the vehicle is not on land');
+    else if (car.cells.length !== 12 + 1 + 4 + 1) problems.push(`the vehicle has ${car.cells.length} blocks, expected 18`);
+  });
+  const chestOf = () => car.cells.find((c) => dim.getBlock(c).typeId === 'minecraft:chest');
+  for (let t = 0; t < 300 && car && !car.failed && car.test.fwd; t++) {
+    await at(1, () => {
+      const c = chestOf();
+      if (c && c.y > V.y + 1) climbed = true;
+      if (c && c.x >= V.x + 15) car.test = { fwd: 0, side: 0 };
+    });
+  }
+  await at(40, () => {
+    if (!car || car.failed) return;
+    const c = chestOf();
+    console.log(`${LOG} selftest vehicle drove to ${JSON.stringify(c)}`);
+    if (!c) problems.push('the vehicle lost its chest');
+    else {
+      if (c.x < V.x + 15) problems.push(`the vehicle drove only to x ${c.x}`);
+      if (c.y !== V.y + 1) problems.push(`the vehicle did not come down off the step (chest at y ${c.y})`);
+      const items = dim.getBlock(c).getComponent('minecraft:inventory').container;
+      let gold = 0;
+      for (let i = 0; i < items.size; i++) if (items.getItem(i)?.typeId === 'minecraft:gold_ingot') gold += items.getItem(i).amount;
+      if (gold !== 4) problems.push(`the vehicle's chest has ${gold} gold`);
+    }
+    if (!climbed) problems.push('the vehicle never climbed the step');
+    moor(car);
+    let planks = 0, wheels = 0;
+    for (let x = V.x - 2; x < V.x + 40; x++) for (let z = V.z - 2; z <= V.z + 4; z++) for (let y = V.y; y <= V.y + 2; y++) {
+      const id = dim.getBlock({ x, y, z }).typeId;
+      if (id === 'minecraft:oak_planks') planks++;
+      if (id === WHEEL_ID) wheels++;
+    }
+    if (planks !== 12 || wheels !== 4) problems.push(`after parking, ${planks} planks and ${wheels} wheels`);
   });
 
   await at(10, () => {

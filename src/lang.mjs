@@ -18,6 +18,12 @@ export const CONTROLS = {
     ['W: throttle · S: slow down and reverse · A/D: steer · Shift: stop and moor',
       'W: gas · S: sænk farten og bak · A/D: styr · Shift: stop og fortøj'],
   ],
+  land: [
+    ['W: throttle · S: brake and reverse · hold A/D: turn a quarter turn · Sneak: stop and park',
+      'W: gas · S: brems og bak · hold A/D: drej en kvart omgang · Snig: stop og parkér'],
+    ['W: throttle · S: brake and reverse · A/D: steer · Shift: stop and park',
+      'W: gas · S: brems og bak · A/D: styr · Shift: stop og parkér'],
+  ],
 };
 
 /** Messages and HUD texts: key -> [English, Danish]. %s / %1$s are filled in at runtime. */
@@ -44,6 +50,11 @@ const UI = {
   ],
   [`${NS}.engine_no_room`]: ['No room for the engine: it needs 2 blocks across, 2 up and 6 ahead of you', 'Der er ikke plads til motoren: Den skal bruge 2 blokke på tværs, 2 op og 6 frem foran dig'],
   [`${NS}.propeller_fitted`]: ['Propeller fitted! An inboard engine on the ship drives it.', 'Skruen er sat på! En indenbordsmotor på skibet driver den.'],
+  [`${NS}.wheel_fitted`]: ['Wheel fitted! Put wheels on both sides and a motor on the platform, fill it up and right-click it to drive.', 'Hjulet er sat på! Sæt hjul på begge sider og en motor på platformen, fyld den op, og højreklik på den for at køre.'],
+  [`${NS}.raft.no_ground`]: ['The wheels need solid ground under them', 'Hjulene skal have fast grund under sig'],
+  [`${NS}.raft.too_steep`]: ['Too steep! It climbs only one block at a time', 'For stejlt! Den kan kun køre én blok op ad gangen'],
+  [`${NS}.raft.start_land`]: ['Off you go! A vehicle of %1$s blocks with %2$s.', 'Af sted! Et køretøj på %1$s blokke med %2$s.'],
+  [`${NS}.raft.parked`]: ['Parked', 'Parkeret'],
   [`${NS}.raft.no_propeller`]: ['The inboard engine has nothing to push with: fit a propeller and shaft below the stern', 'Indenbordsmotoren har intet at skubbe med: Sæt en skrue og skrueaksel under agterenden'],
   [`${NS}.detached`]: ['Motor taken off', 'Motoren er taget af'],
   [`${NS}.chest_boat`]: ['Motors only fit boats and bamboo rafts without a chest', 'Motorer passer kun på både og bambusflåder uden kiste'],
@@ -52,8 +63,8 @@ const UI = {
     'This raft is too big (more than 256 blocks; 4,096 with an inboard engine aboard), or it is part of the shore',
     'Denne flåde er for stor (mere end 256 blokke; 4.096 med en indenbordsmotor om bord), eller den hænger sammen med kysten',
   ],
-  [`${NS}.raft.grounded`]: ['This raft is stuck on the shore or the bottom', 'Denne flåde sidder fast på kysten eller bunden'],
-  [`${NS}.raft.not_afloat`]: ['This raft is not in the water', 'Denne flåde er ikke i vandet'],
+  [`${NS}.raft.grounded`]: ['This raft is stuck on the shore or the bottom (on land, fit wheels to drive it)', 'Denne flåde sidder fast på kysten eller bunden (på land skal den have hjul for at køre)'],
+  [`${NS}.raft.not_afloat`]: ['This raft is not in the water (on land, fit wheels to drive it)', 'Denne flåde er ikke i vandet (på land skal den have hjul for at køre)'],
   [`${NS}.raft.no_motor`]: ['There is no motor on this raft', 'Der er ingen motor på denne flåde'],
   [`${NS}.raft.busy`]: ['Someone is already driving this raft', 'Der er allerede en, der styrer denne flåde'],
   [`${NS}.raft.start`]: ['Cast off! A raft of %1$s blocks with %2$s.', 'Kast los! En flåde på %1$s blokke med %2$s.'],
@@ -81,6 +92,11 @@ const UI = {
   [`${NS}.handbook.ship_text`]: [
     'With an inboard engine aboard, a raft can be a ship of up to 4,096 blocks. The engine is 2 blocks wide, 2 high and 6 long: place it inside the hull, facing the way the ship should go, and it is built ahead of you. Then use a propeller and shaft on the stern at or below the water line. Fill the engine up with coal blocks, lava or blaze rods, and right-click it, or a ship\'s wheel on the bridge, to cast off. One engine pushes a thousand blocks at full speed; fit two or more for the really big ships.',
     'Med en indenbordsmotor om bord kan en flåde være et skib på op til 4.096 blokke. Motoren er 2 blokke bred, 2 høj og 6 lang: Sæt den inde i skroget, vendt den vej, skibet skal sejle, så bliver den bygget foran dig. Brug så en skrue og skrueaksel på agterenden ved eller under vandlinjen. Fyld motoren op med kulblokke, lava eller blazestave, og højreklik på den, eller på et skibsrat på broen, for at kaste los. Én motor skubber tusind blokke i fuld fart; sæt to eller flere i de helt store skibe.',
+  ],
+  [`${NS}.handbook.land`]: ['On wheels', 'På hjul'],
+  [`${NS}.handbook.land_text`]: [
+    'Build a platform of any blocks on land and put wheels on it: use a wheel on the side of a block at the bottom of the platform, and it is fitted there. Put wheels on both sides, and a motor (or an inboard engine) anywhere on it; fill it up and right-click it, or a ship\'s wheel, to drive off. Only the wheels may stand on the ground. It climbs steps of one block, rolls down any drop and stops at water. Sneak to stop and park.',
+    'Byg en platform af hvilke som helst blokke på land, og sæt hjul på den: Brug et hjul på siden af en blok nederst på platformen, så bliver det sat på dér. Sæt hjul på begge sider og en motor (eller en indenbordsmotor) et sted på den; fyld den op, og højreklik på den, eller på et skibsrat, for at køre. Kun hjulene må stå på jorden. Den kører op ad trin på én blok, ruller ned ad enhver kant og stopper ved vand. Snig for at stoppe og parkere.',
   ],
   [`${NS}.handbook.fuel`]: ['Fuel', 'Brændstof'],
   [`${NS}.handbook.fuel_text`]: [

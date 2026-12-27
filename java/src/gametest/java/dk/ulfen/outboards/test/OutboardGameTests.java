@@ -18,6 +18,7 @@ import dk.ulfen.outboards.raft.InboardBlock;
 import dk.ulfen.outboards.raft.MotorBlock;
 import dk.ulfen.outboards.raft.PropellerBlock;
 import dk.ulfen.outboards.raft.RaftEntity;
+import dk.ulfen.outboards.raft.WheelBlock;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -61,7 +62,7 @@ public class OutboardGameTests {
 					JsonObject tick = tickEl.getAsJsonObject();
 					JsonObject i = tick.getAsJsonObject("input"), e = tick.getAsJsonObject("env"), want = tick.getAsJsonObject("state");
 					s = Water.step(s, new Water.Input(i.get("fwd").getAsDouble(), i.get("side").getAsDouble()), v,
-						new Water.Env(e.get("afloat").getAsBoolean(), e.get("fuel").getAsBoolean()));
+						new Water.Env(e.get("afloat").getAsBoolean(), e.get("fuel").getAsBoolean(), e.has("land") && e.get("land").getAsBoolean()));
 					double[][] pairs = {{s.speed, want.get("speed").getAsDouble()}, {s.yaw, want.get("yaw").getAsDouble()}, {s.throttle, want.get("throttle").getAsDouble()},
 						{s.vx, want.get("vx").getAsDouble()}, {s.vz, want.get("vz").getAsDouble()}, {s.burn, want.get("burn").getAsDouble()}};
 					String[] names = {"speed", "yaw", "throttle", "vx", "vz", "burn"};
@@ -86,14 +87,19 @@ public class OutboardGameTests {
 	public void scanMatchesJs(GameTestHelper helper) {
 		try (var in = OutboardGameTests.class.getResourceAsStream("/outboards/scan_fixture.json")) {
 			JsonObject fx = JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
-			Map<String, String> world = new HashMap<>();
-			for (JsonElement e : fx.getAsJsonArray("world")) world.put(e.getAsJsonArray().get(0).getAsString(), e.getAsJsonArray().get(1).getAsString());
-			JsonArray st = fx.getAsJsonArray("start");
-			Water.Scan scan = Water.scanRaft((x, y, z) -> world.getOrDefault(x + "," + y + "," + z, "minecraft:air"),
-				new Water.Cell(st.get(0).getAsInt(), st.get(1).getAsInt(), st.get(2).getAsInt()), Water.MAX_RAFT);
-			JsonObject want = fx.getAsJsonObject("result");
-			if (scan.ok() != want.get("ok").getAsBoolean()) helper.fail("scan ok " + scan.ok() + " / " + scan.reason());
-			if (scan.ok() && scan.cells().size() != want.getAsJsonArray("cells").size()) helper.fail("scan found " + scan.cells().size() + " blocks, JavaScript " + want.getAsJsonArray("cells").size());
+			for (JsonObject f : List.of(fx, fx.getAsJsonObject("land"))) {
+				Map<String, String> world = new HashMap<>();
+				for (JsonElement e : f.getAsJsonArray("world")) world.put(e.getAsJsonArray().get(0).getAsString(), e.getAsJsonArray().get(1).getAsString());
+				JsonArray st = f.getAsJsonArray("start");
+				Water.Scan scan = Water.scanVessel((x, y, z) -> world.getOrDefault(x + "," + y + "," + z, "minecraft:air"),
+					new Water.Cell(st.get(0).getAsInt(), st.get(1).getAsInt(), st.get(2).getAsInt()), id -> false, "outboards:wheel_mounted"::equals);
+				JsonObject want = f.getAsJsonObject("result");
+				String what = f == fx ? "raft" : "vehicle";
+				if (!want.get("ok").getAsBoolean()) helper.fail("the JavaScript " + what + " scan failed");
+				if (scan.ok() != want.get("ok").getAsBoolean()) helper.fail(what + " scan ok " + scan.ok() + " / " + scan.reason());
+				if (scan.land() != (want.has("land") && want.get("land").getAsBoolean())) helper.fail(what + " scan land " + scan.land());
+				if (scan.ok() && scan.cells().size() != want.getAsJsonArray("cells").size()) helper.fail(what + " scan found " + scan.cells().size() + " blocks, JavaScript " + want.getAsJsonArray("cells").size());
+			}
 		} catch (Exception ex) {
 			helper.fail(ex.toString());
 		}
@@ -214,7 +220,7 @@ public class OutboardGameTests {
 			}
 			if (planks != 12 || logs != 1 || chests != 1 || motors != 1) helper.fail("after mooring: " + planks + " planks, " + logs + " logs, " + chests + " chests, " + motors + " motors");
 			if (diamonds != 3) helper.fail("the chest has " + diamonds + " diamonds");
-			var displays = helper.getLevel().getEntities(EntityTypes.BLOCK_DISPLAY, new AABB(helper.absolutePos(BlockPos.ZERO)).inflate(64), d -> d.entityTags().contains(RaftEntity.DISPLAY_TAG));
+			var displays = helper.getLevel().getEntities(EntityTypes.BLOCK_DISPLAY, new AABB(helper.absolutePos(BlockPos.ZERO)).inflate(64), d -> d.entityTags().contains(RaftEntity.DISPLAY_TAG + "." + raft[0].getStringUUID()));
 			if (!displays.isEmpty()) helper.fail(displays.size() + " block displays left behind");
 			helper.succeed();
 		});
@@ -294,6 +300,93 @@ public class OutboardGameTests {
 		helper.runAfterDelay(2, () -> {
 			if (RaftEntity.start(helper.getLevel(), helper.absolutePos(motor), null) != null) helper.fail("a raft joined to dirt cast off");
 			else if (!"grounded".equals(RaftEntity.lastFailure)) helper.fail("failed for " + RaftEntity.lastFailure);
+			helper.succeed();
+		});
+	}
+
+	/** A raft of stone with a deck hanging over the side and a lily pad by it, next to the shore, casts off. */
+	@GameTest(maxTicks = 20, structure = AREA)
+	public void stoneRaftWithOverhangCastsOff(GameTestHelper helper) {
+		pond(helper);
+		for (int x = 20; x <= 22; x++) for (int z = 20; z <= 22; z++) helper.setBlock(new BlockPos(x, 3, z), Blocks.STONE);
+		for (int x = 18; x <= 24; x++) helper.setBlock(new BlockPos(x, 4, 21), Blocks.TERRACOTTA);
+		helper.setBlock(new BlockPos(23, 3, 20), Blocks.LILY_PAD);
+		helper.setBlock(new BlockPos(24, 3, 20), Blocks.DIRT);
+		BlockPos motor = new BlockPos(21, 3, 19);
+		helper.setBlock(motor, ModRegistry.MOTOR_BLOCKS.get("small_motor").defaultBlockState().setValue(MotorBlock.FACING, Direction.NORTH).setValue(MotorBlock.FUEL, 12));
+		helper.runAfterDelay(2, () -> {
+			RaftEntity raft = RaftEntity.start(helper.getLevel(), helper.absolutePos(motor), null);
+			if (raft == null) helper.fail("the stone raft did not start: " + RaftEntity.lastFailure);
+			else {
+				if (raft.parts().size() != 9 + 7 + 1) helper.fail("the stone raft has " + raft.parts().size() + " blocks");
+				raft.moor(helper.getLevel());
+			}
+			helper.succeed();
+		});
+	}
+
+	/**
+	 * A platform on four wheels on dry land, with a motor, drives east over the grass, climbs a
+	 * step of one block, rolls down off the end of it, and is parked in one piece.
+	 */
+	@GameTest(maxTicks = 300, structure = AREA)
+	public void vehicleOnWheelsDrives(GameTestHelper helper) {
+		// The floor of the test area is at y 0: grass, with a step (stone, y 1) from x 16 to 19.
+		for (int x = 1; x < 39; x++) for (int z = 10; z < 20; z++) helper.setBlock(new BlockPos(x, 0, z), Blocks.GRASS_BLOCK);
+		for (int x = 16; x <= 19; x++) for (int z = 10; z < 20; z++) helper.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+		for (int x = 5; x <= 8; x++) for (int z = 13; z <= 15; z++) helper.setBlock(new BlockPos(x, 1, z), Blocks.OAK_PLANKS);
+		helper.setBlock(new BlockPos(6, 2, 14), Blocks.CHEST);
+		if (helper.getLevel().getBlockEntity(helper.absolutePos(new BlockPos(6, 2, 14))) instanceof Container c) c.setItem(0, new ItemStack(Items.DIAMOND, 2));
+		for (int x : new int[] {5, 8}) {
+			helper.setBlock(new BlockPos(x, 1, 12), ModRegistry.WHEEL.defaultBlockState().setValue(WheelBlock.FACING, Direction.NORTH));
+			helper.setBlock(new BlockPos(x, 1, 16), ModRegistry.WHEEL.defaultBlockState().setValue(WheelBlock.FACING, Direction.SOUTH));
+		}
+		helper.setBlock(new BlockPos(10, 1, 15), Blocks.POPPY);
+		BlockPos motor = new BlockPos(4, 1, 14);
+		helper.setBlock(motor, ModRegistry.MOTOR_BLOCKS.get("medium_motor").defaultBlockState().setValue(MotorBlock.FACING, Direction.WEST).setValue(MotorBlock.FUEL, 12));
+		RaftEntity[] car = new RaftEntity[1];
+		double[] y0 = new double[1];
+		boolean[] climbed = new boolean[1];
+		helper.runAfterDelay(2, () -> {
+			car[0] = RaftEntity.start(helper.getLevel(), helper.absolutePos(motor), null);
+			if (car[0] == null) {
+				helper.fail("the vehicle did not start: " + RaftEntity.lastFailure);
+				return;
+			}
+			if (!car[0].onLand()) helper.fail("the vehicle is not on land");
+			if (car[0].parts().size() != 12 + 1 + 4 + 1) helper.fail("the vehicle has " + car[0].parts().size() + " blocks, expected 18");
+			car[0].testInput = new Water.Input(1, 0);
+			y0[0] = car[0].getY();
+		});
+		helper.onEachTick(() -> {
+			if (car[0] == null || car[0].isRemoved()) return;
+			if (car[0].getY() >= y0[0] + 1) climbed[0] = true;
+			// Past the step: brake.
+			if (car[0].testInput != null && car[0].getX() - helper.absoluteVec(new Vec3(6.5, 0, 0)).x >= 17) car[0].testInput = Water.Input.NONE;
+		});
+		helper.runAfterDelay(250, () -> {
+			if (car[0] == null) return;
+			double east = car[0].getX() - helper.absoluteVec(new Vec3(6.5, 0, 0)).x;
+			if (east < 16) helper.fail("the vehicle drove only " + east + " blocks east");
+			if (!climbed[0]) helper.fail("the vehicle never climbed the step");
+			if (car[0].getY() != y0[0]) helper.fail("the vehicle did not come down off the step: y " + car[0].getY() + " from " + y0[0]);
+			car[0].testInput = null;
+		});
+		helper.runAfterDelay(260, () -> {
+			if (car[0] == null) return;
+			if (!car[0].isRemoved()) helper.fail("the vehicle did not park without a driver");
+			int planks = 0, wheels = 0, motors = 0, diamonds = 0;
+			for (int x = 0; x < 40; x++) for (int z = 0; z < 40; z++) for (int y = 1; y <= 4; y++) {
+				BlockPos p = helper.absolutePos(new BlockPos(x, y, z));
+				var st = helper.getLevel().getBlockState(p);
+				if (st.is(Blocks.OAK_PLANKS)) planks++;
+				if (st.is(ModRegistry.WHEEL)) wheels++;
+				if (st.getBlock() instanceof MotorBlock) motors++;
+				if (helper.getLevel().getBlockEntity(p) instanceof ChestBlockEntity chest) {
+					for (int i = 0; i < chest.getContainerSize(); i++) if (chest.getItem(i).is(Items.DIAMOND)) diamonds += chest.getItem(i).getCount();
+				}
+			}
+			if (planks != 12 || wheels != 4 || motors != 1 || diamonds != 2) helper.fail("after parking: " + planks + " planks, " + wheels + " wheels, " + motors + " motors, " + diamonds + " diamonds");
 			helper.succeed();
 		});
 	}
