@@ -3,7 +3,7 @@
 import { ItemStack, system, world } from '@minecraft/server';
 import { ActionFormData } from '@minecraft/server-ui';
 import { MOTORS } from './data.js';
-import { BOAT_MASS, topSpeed, vessel } from './water.js';
+import { BOAT_MASS, landTopSpeed, topSpeed, vessel } from './water.js';
 import { NS } from './util.js';
 
 const GIVEN = `${NS}:handbook_given`;
@@ -26,6 +26,8 @@ function openIndex(player) {
       { translate: `${NS}.info.${m.id}` }, { text: '\n\n' },
       m.inboard
         ? { translate: `${NS}.handbook.ship_speed`, with: [String(Math.round(topSpeed(vessel([m], 4 + 2000)) * 72))] }
+        : m.shaft
+        ? { translate: `${NS}.handbook.car_speed`, with: [String(Math.round(landTopSpeed(vessel([m], 4 + 40)) * 72))] }
         : { translate: `${NS}.handbook.speed`, with: [String(Math.round(topSpeed(vessel([m], BOAT_MASS)) * 72))] },
     ]);
   });

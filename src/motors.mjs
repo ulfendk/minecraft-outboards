@@ -1,4 +1,5 @@
-// The motors: four outboards and the inboard ship's engine. What they do, what they burn,
+// The motors: four outboards, the inboard ship's engine, and the V8 and the electric motor
+// for cars and motor launches (one block each, inside the hull or on the chassis). What they do, what they burn,
 // their recipe, icon and model. An outboard's model is built by addMotor(), once on the stern
 // of every motorboat and once as the block that clamps onto a raft; the inboard engine is a
 // block that goes inside a ship's hull (src/blocks.mjs) and never on a boat.
@@ -43,6 +44,20 @@ export const MOTORS = [
     look: { cowl: '#2c2e30', stripe: '#f2b705', head: [4, 5, 6], shaft: [2, 17], prop: 3, tiller: 10, battery: true },
   },
   {
+    id: 'v8_engine', name: 'Inboard V8 Engine (400 hp)', hp: 400, kind: 'combustion', shaft: true,
+    thrust: 14, maxSpeed: 1, burn: 1 / 500, tank: 12, fuels: COMBUSTION,
+    info: 'A big-block V8, one block, for cars and motor launches. Place it on the chassis or inside the hull, facing the way you want to go. On land it drives the wheels; on the water it needs a propeller and shaft. It burns coal, charcoal and blaze rods, and a full tank lasts five minutes at full throttle.',
+    recipe: { pattern: ['IPI', 'PBP', 'IRI'], key: { I: 'iron_ingot', P: 'piston', B: 'blast_furnace', R: 'redstone' } },
+    look: { cowl: '#b3261e', stripe: '#c9d0d4' },
+  },
+  {
+    id: 'electric_drive', name: 'Electric Motor (150 hp)', hp: 150, kind: 'electric', shaft: true, silent: true,
+    thrust: 10, maxSpeed: 0.8, burn: 1 / 800, tank: 12, fuels: BATTERY,
+    info: 'A silent electric motor with its battery pack, one block, for cars and launches. Place it like the V8: on land it drives the wheels, on the water it needs a propeller and shaft. Charge it with redstone; a full charge lasts eight minutes at full throttle.',
+    recipe: { pattern: ['CRC', 'CIC', 'CRC'], key: { C: 'copper_ingot', R: 'redstone_block', I: 'iron_block' } },
+    look: { cowl: '#2f6f8f', stripe: '#f2b705' },
+  },
+  {
     id: 'inboard_engine', name: 'Inboard Engine (20,000 hp)', hp: 20000, kind: 'inboard', inboard: true,
     thrust: 300, maxSpeed: 0.5, burn: 1 / 300, tank: 12, fuels: HEAVY,
     info: 'A ship’s V-engine, 2 blocks wide, 2 high and 6 long. Place it inside the hull, facing the way the ship should go, and fit a propeller and shaft below the stern: it pushes ships of up to 4,096 blocks. It burns coal blocks, lava and blaze rods, and a full tank lasts three minutes at full throttle. Far too big for a boat.',
@@ -52,7 +67,9 @@ export const MOTORS = [
 ];
 
 /** The motors that fit a boat, numbered 1..4 on the motorboat in this order. */
-export const OUTBOARDS = MOTORS.filter((m) => !m.inboard);
+export const OUTBOARDS = MOTORS.filter((m) => !m.inboard && !m.shaft);
+/** Motors that go inside (the engine, the V8, the electric motor): they push through a propeller. */
+export const inside = (m) => !!(m.inboard || m.shaft);
 
 export const motorById = (id) => MOTORS.find((m) => m.id === id);
 
@@ -65,6 +82,8 @@ export function motorMaterials() {
     grip: metal('#202224'),
     battery: gloss('#2b2b2b'),
     terminal: lamp('#c8261b'),
+    fins: metal('#24576f'),
+    cable: paint('#e07b22'),
   };
   for (const m of MOTORS) {
     out[`m_${m.id}_cowl`] = gloss(m.look.cowl);
@@ -192,7 +211,7 @@ MOTORS[3].icon = {
   ],
   palette: { b: '#2b2b2b', r: '#c8261b', k: '#888888', y: '#f2b705', l: '#3a3d40', g: '#202224', c: '#2c2e30', w: '#b9c0c6' },
 };
-MOTORS[4].icon = {
+motorById('inboard_engine').icon = {
   rows: [
     '..........kk....',
     '..........kk....',
@@ -214,9 +233,52 @@ MOTORS[4].icon = {
   palette: { c: '#7a1f1a', s: '#c9d0d4', h: '#3a3d40', k: '#202224', f: '#b9c0c6', l: '#3a3d40' },
 };
 
+motorById('v8_engine').icon = {
+  rows: [
+    '................',
+    '......kkkk......',
+    '.....kccccck....',
+    '......kkkk......',
+    '..ss..hhhh..ss..',
+    '.sccs.hhhh.sccs.',
+    '.sccss....ssccs.',
+    '..sccsccccscc...',
+    '...scccccccs....',
+    '..fcccccccccc...',
+    '.ffcccccccccc...',
+    '.ffcccccccccc...',
+    '..fcccccccccc...',
+    '...llllllllll...',
+    '..l..........l..',
+    '................',
+  ],
+  palette: { c: '#b3261e', s: '#c9d0d4', h: '#3a3d40', k: '#202224', f: '#b9c0c6', l: '#3a3d40' },
+};
+motorById('electric_drive').icon = {
+  rows: [
+    '................',
+    '..bbbbbbbbbbbb..',
+    '..byyyyyyyyyyb..',
+    '..bbbbbbbbbbbb..',
+    '................',
+    '....cccccccc....',
+    '...cfcfcfcfcc...',
+    '..ocfcfcfcfccww.',
+    '..ocfcfcfcfccww.',
+    '..ocfcfcfcfccww.',
+    '...cfcfcfcfcc...',
+    '....cccccccc....',
+    '....l......l....',
+    '...llll..llll...',
+    '................',
+    '................',
+  ],
+  palette: { b: '#2b2b2b', y: '#f2b705', c: '#2f6f8f', f: '#24576f', o: '#e07b22', w: '#b9c0c6', l: '#3a3d40' },
+};
+
 /** What the scripts and the Java mod need to know about each motor. */
 export const motorRecord = (m) => ({
   id: m.id, hp: m.hp, kind: m.kind, thrust: m.thrust, maxSpeed: m.maxSpeed, burn: m.burn, tank: m.tank,
-  silent: !!m.silent, inboard: !!m.inboard,
+  silent: !!m.silent, inboard: !!m.inboard, shaft: !!m.shaft,
   fuels: Object.fromEntries(Object.entries(m.fuels).map(([k, v]) => [`minecraft:${k}`, v])),
 });

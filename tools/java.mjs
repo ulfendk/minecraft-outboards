@@ -30,6 +30,8 @@ export function waterFixtures() {
     { id: 'ship 3000 two inboard', motors: [motorById('inboard_engine'), motorById('inboard_engine')], mass: 3004 },
     { id: 'land 20 small', motors: [MOTORS[0]], mass: 24, land: true },
     { id: 'land 200 two medium', motors: [MOTORS[1], MOTORS[1]], mass: 204, land: true },
+    { id: 'land 40 v8', motors: [motorById('v8_engine')], mass: 44, land: true },
+    { id: 'launch 40 electric', motors: [motorById('electric_drive')], mass: 44 },
   ];
   for (const c of cases) {
     const v = vessel(c.motors, c.mass);
@@ -140,8 +142,8 @@ export async function buildJava({ geos, anims, textures, boats, blocks, blockArt
       pools: block.loot ? [{ rolls: 1, entries: [{ type: 'minecraft:item', name: `${NS}:${block.loot}` }], conditions: [{ condition: 'minecraft:survives_explosion' }] }] : [],
     });
   }
-  await write(join(OUT, 'data', 'minecraft', 'tags', 'block', 'mineable', 'pickaxe.json'), { replace: false, values: blocks.filter((b) => b.motor || b.propeller || b.wheel).map((b) => `${NS}:${b.id}`) });
-  await write(join(OUT, 'data', 'minecraft', 'tags', 'block', 'mineable', 'axe.json'), { replace: false, values: blocks.filter((b) => b.helm).map((b) => `${NS}:${b.id}`) });
+  await write(join(OUT, 'data', 'minecraft', 'tags', 'block', 'mineable', 'pickaxe.json'), { replace: false, values: blocks.filter((b) => b.motor || b.propeller || b.wheel || (b.helm && b.sound === 'metal')).map((b) => `${NS}:${b.id}`) });
+  await write(join(OUT, 'data', 'minecraft', 'tags', 'block', 'mineable', 'axe.json'), { replace: false, values: blocks.filter((b) => b.helm && b.sound !== 'metal').map((b) => `${NS}:${b.id}`) });
 
   for (const item of items) {
     await write(join(A, 'textures', 'item', `${item.id}.png`), item.icon);

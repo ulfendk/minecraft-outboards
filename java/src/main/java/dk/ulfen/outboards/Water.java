@@ -81,6 +81,11 @@ public final class Water {
 		return Math.min(v.maxSpeed(), K * v.thrust() / (v.mass() * DRAG));
 	}
 
+	/** ... and on wheels on land. */
+	public static double landTopSpeed(Vessel v) {
+		return Math.min(v.maxSpeed(), K * v.thrust() / (v.mass() * ROLL));
+	}
+
 	public static State step(State s, Input input, Vessel v, Env env) {
 		double target = !env.fuel() ? 0 : input.fwd() > 0 ? 1 : input.fwd() < 0 ? -REVERSE : 0;
 		double throttle = toward(s.throttle, target, SPOOL);

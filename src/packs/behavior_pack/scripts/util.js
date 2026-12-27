@@ -5,17 +5,21 @@ export const NS = 'outboards';
 export const LOG = '[Outboards]';
 export const MOTOR_BY_ID = Object.fromEntries(MOTORS.map((m) => [m.id, m]));
 /** The motors that fit a boat, numbered 1..4 on the motorboat. */
-export const OUTBOARDS = MOTORS.filter((m) => !m.inboard);
+export const OUTBOARDS = MOTORS.filter((m) => !m.inboard && !m.shaft);
+/** Motors that push through a propeller on the water (the engine, the V8, the electric motor). */
+export const inside = (m) => !!(m?.inboard || m?.shaft);
 /** The block every part of the inboard engine is. */
 export const ENGINE_ID = `${NS}:${MOTORS.find((m) => m.inboard).id}_mounted`;
 export const PROPELLER_ID = `${NS}:propeller_mounted`;
 export const WHEEL_ID = `${NS}:wheel_mounted`;
+export const BIG_WHEEL_ID = `${NS}:big_wheel_mounted`;
+export const isWheel = (typeId) => typeId === WHEEL_ID || typeId === BIG_WHEEL_ID;
 export const BOAT_BY_TYPE = Object.fromEntries(BOATS.map((b) => [`${NS}:${b.id}`, b]));
 export const boatOf = (entity) => BOAT_BY_TYPE[entity?.typeId];
 /** The motor a mounted-motor block holds ('outboards:small_motor_mounted' -> small motor). */
 export const motorOfBlock = (typeId) => MOTOR_BY_ID[typeId?.startsWith(`${NS}:`) ? typeId.slice(NS.length + 1).replace(/_mounted$/, '') : ''];
 export const isMotorBlock = (typeId) => !!motorOfBlock(typeId);
-export const isHelm = (typeId) => typeId === `${NS}:helm`;
+export const isHelm = (typeId) => typeId === `${NS}:helm` || typeId === `${NS}:steering_wheel`;
 
 /** Entities of a family (or type) near at least one player (cheap enough to poll). */
 export function nearPlayers({ families, type }, radius = 96) {

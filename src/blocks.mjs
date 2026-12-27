@@ -1,12 +1,12 @@
 // Blocks: a mounted motor of every size (what a motor item becomes when you clamp it onto
 // a raft), the inboard engine (placed inside a ship's hull), the propeller and shaft, the
-// wheel for vehicles on land and the ship's wheel. Each is modelled once; the build writes it as Bedrock block
+// wheels (and oversize wheels) for vehicles on land, the ship's wheel and the car's steering wheel. Each is modelled once; the build writes it as Bedrock block
 // geometry and as a Java block model (javaBlockModel()).
 import { NS } from './lib/constants.mjs';
 import { buildGeometry } from './lib/model.mjs';
 import { Model } from './lib/parts.mjs';
 import { paintTexture } from './lib/texture.mjs';
-import { commonMaterials, metal, paint, rubber } from './lib/materials.mjs';
+import { commonMaterials, lamp, metal, paint, rubber } from './lib/materials.mjs';
 import { addMotor, motorMaterials, MOTORS } from './motors.mjs';
 import { ENGINE } from './lib/water.mjs';
 
@@ -132,12 +132,112 @@ function wheelModel() {
   return m.build();
 }
 
+/**
+ * The oversize wheel: one block, but its tyre stands 28 pixels high and 28 long (Bedrock block
+ * geometry may reach out to 30), the axle at the top of the platform beside it.
+ */
+function bigWheelModel() {
+  const m = new Model();
+  const b = m.bone('root', null, [0, 0, 0]);
+  const R = 14;
+  // The tyre: one slab per pixel row, merged where they are as wide.
+  let row = null;
+  const flush = () => row && b.box([-row.r, row.y, -7], [2 * row.r, row.h, 7], 'tyre');
+  for (let y = 0; y < 2 * R; y++) {
+    const r = Math.round(Math.sqrt(R * R - (y + 0.5 - R) ** 2));
+    if (row && row.r === r) row.h++;
+    else { flush(); row = { y, h: 1, r }; }
+  }
+  flush();
+  // Tread: a darker band round the middle of the tyre.
+  b.box([-R, 13, -6], [2 * R, 2, 5], 'tread', { inflate: 0.1 });
+  b.box([-1, 0, -6], [2, 2 * R, 5], 'tread', { inflate: 0.1 });
+  b.box([-8, 9, -7.6], [16, 10, 0.6], 'rim').box([-6, 7, -7.6], [12, 14, 0.6], 'rim'); // rim
+  b.box([-3, 11, -8], [6, 6, 0.4], 'hub'); // hub cap
+  b.box([-1.5, 12.5, 0], [3, 3, 8], 'leg'); // axle
+  b.box([-4, 10, 5], [8, 6, 3], 'leg'); // axle mount
+  return m.build();
+}
+
+/**
+ * A car's steering wheel on its dashboard, facing north like the ship's wheel: the driver
+ * sits behind it (south).
+ */
+function steeringModel() {
+  const m = new Model();
+  const b = m.bone('root', null, [0, 0, 0]);
+  b.box([-7, 0, -8], [14, 9, 6], 'dash'); // dashboard
+  b.box([-7, 9, -8], [14, 1, 4], 'dash');
+  for (const x of [-5.5, 2.5]) b.box([x, 5, -2], [3, 3, 0.4], 'gauge'); // dials, facing the driver
+  b.box([-1, 9, -2], [2, 2, 6], 'spoke'); // steering column
+  // The wheel, 11 across, upright, with three spokes and the horn in the middle.
+  const z = 4;
+  b.box([-3, 15, z], [6, 1, 1], 'rim').box([-3, 5, z], [6, 1, 1], 'rim');
+  b.box([-5.5, 7, z], [1, 6, 1], 'rim').box([4.5, 7, z], [1, 6, 1], 'rim');
+  for (const [x, y] of [[-4.5, 13], [3.5, 13], [-4.5, 6], [3.5, 6], [-4, 14], [3, 14]]) b.box([x, y, z], [1, 1, 1], 'rim');
+  b.box([-4.5, 9.5, z + 0.2], [9, 1, 0.6], 'spoke').box([-0.5, 6, z + 0.2], [1, 4, 0.6], 'spoke');
+  b.box([-1.5, 9, z - 0.2], [3, 2.5, 1.2], 'horn');
+  return m.build();
+}
+
+const steeringMaterials = () => ({
+  ...commonMaterials(),
+  dash: paint('#2a2b2d'),
+  gauge: lamp('#f4ecd8'),
+  rim: rubber('#1b1b1b'),
+  spoke: metal('#b9c0c6'),
+  horn: paint('#b3261e'),
+});
+
+/** The V8, in one block: the propeller end (gearbox) north, the fan at the front (south). */
+function v8Model(motor) {
+  const m = new Model();
+  const b = m.bone('root', null, [0, 0, 0]);
+  const cowl = `m_${motor.id}_cowl`, stripe = `m_${motor.id}_stripe`;
+  for (const x of [-7, 5]) b.box([x, 0, -7], [2, 2, 14], 'leg'); // engine mounts
+  b.box([-5, 2, -6], [10, 3, 12], 'leg'); // oil pan
+  b.box([-5, 5, -6], [10, 5, 12], cowl); // block
+  b.box([-5, 7, -6], [10, 1, 12], stripe, { inflate: 0.05 });
+  for (const x of [-7.5, 2.5]) {
+    b.box([x, 9, -5], [5, 4, 10], cowl); // cylinder banks, in a V
+    b.box([x, 13, -5], [5, 1, 10], 'chrome'); // rocker covers
+    for (let z = -4; z < 5; z += 2.5) b.box([x < 0 ? -8 : 7, 6, z], [1, 2, 1.5], 'leg'); // headers
+  }
+  b.box([-2.5, 10, -5], [5, 3, 10], 'leg'); // intake manifold
+  b.box([-4, 13, -3], [8, 2, 6], 'grip'); // air cleaner
+  b.box([-1, 15, -1], [2, 1, 2], 'chrome');
+  b.box([-4, 3, -8], [8, 7, 2], 'leg'); // bell housing (to the gearbox and shaft)
+  b.box([-1, 5, -8.4], [2, 2, 0.4], 'propeller');
+  b.box([-4, 4, 6], [8, 6, 1], cowl); // timing cover
+  b.box([-4.5, 4, 7], [9, 9, 0.6], 'grip'); // fan
+  b.box([-1, 7.5, 7.6], [2, 2, 0.4], 'chrome');
+  return m.build();
+}
+
+/** The electric motor on its battery pack: the output shaft north, the cables up front. */
+function electricModel(motor) {
+  const m = new Model();
+  const b = m.bone('root', null, [0, 0, 0]);
+  const cowl = `m_${motor.id}_cowl`, stripe = `m_${motor.id}_stripe`;
+  b.box([-7, 0, -7], [14, 5, 14], 'battery'); // battery pack
+  b.box([-7, 3, -7], [14, 1, 14], stripe, { inflate: 0.05 });
+  b.box([-4, 5, -6], [8, 10, 11], cowl); // the motor, round-ish
+  b.box([-5, 6, -6], [10, 8, 11], cowl);
+  for (let z = -5; z < 5; z += 2) b.box([-5, 6, z], [10, 8, 1], 'fins', { inflate: 0.15 }); // cooling fins
+  b.box([-3, 7, -8], [6, 6, 2], 'leg'); // end bell
+  b.box([-1, 9, -8.4], [2, 2, 0.4], 'propeller'); // output shaft
+  b.box([-3, 7, 5], [6, 6, 2], 'chrome'); // controller
+  for (const x of [-2.5, 0.5]) b.box([x, 13, 5], [2, 2, 2], 'cable'); // cables
+  return m.build();
+}
+
 const wheelMaterials = () => ({
   ...commonMaterials(),
   tyre: rubber('#232323'),
   rim: metal('#b9c0c6'),
   hub: metal('#c9a44a'),
   leg: metal('#3a3d40'),
+  tread: rubber('#161616'),
 });
 
 /** Ship's wheel on a pedestal, facing north: the driver stands behind it (south). */
@@ -173,7 +273,9 @@ export const BLOCKS = [
         // No loot: breaking any block of it takes the whole engine away and gives back one item.
         return { model, slices: inboardSlices(motor, model), box: { origin: [-8, 0, -8], size: [16, 16, 16] }, inboard: true, loot: undefined };
       })()
-      : { model: motorBlockModel(motor), box: { origin: [-4, 0, -2], size: [8, 16, 10] } }),
+      : motor.shaft
+        ? { model: motor.kind === 'electric' ? electricModel(motor) : v8Model(motor), box: { origin: [-8, 0, -8], size: [16, 16, 16] }, shaft: true }
+        : { model: motorBlockModel(motor), box: { origin: [-4, 0, -2], size: [8, 16, 10] } }),
   })),
   {
     id: 'propeller_mounted', name: 'Propeller and Shaft', model: propellerModel(), materials: { ...motorMaterials(), bronze: metal('#c9a44a') }, propeller: true,
@@ -182,6 +284,36 @@ export const BLOCKS = [
   {
     id: 'wheel_mounted', name: 'Wheel', model: wheelModel(), materials: wheelMaterials(), wheel: true,
     box: { origin: [-8, 0, -8], size: [16, 16, 16] }, loot: 'wheel', sound: 'metal',
+  },
+  {
+    id: 'big_wheel_mounted', name: 'Oversize Wheel', model: bigWheelModel(), materials: wheelMaterials(), wheel: true, big: true,
+    box: { origin: [-8, 0, -8], size: [16, 16, 16] }, loot: 'big_wheel', sound: 'metal',
+  },
+  {
+    id: 'steering_wheel', name: 'Steering Wheel', model: steeringModel(), materials: steeringMaterials(), helm: true,
+    box: { origin: [-7, 0, -8], size: [14, 16, 14] }, loot: 'steering_wheel', sound: 'metal',
+    recipe: { pattern: [' D ', 'DID', ' I '], key: { D: 'black_dye', I: 'iron_ingot' } },
+    icon: {
+      rows: [
+        '................',
+        '.....kkkkkk.....',
+        '...kk......kk...',
+        '..k..........k..',
+        '..k..........k..',
+        '.k............k.',
+        '.kssssshhsssssk.',
+        '.k.....hh.....k.',
+        '.k.....ss.....k.',
+        '..k....ss....k..',
+        '..k....ss....k..',
+        '...kk..ss..kk...',
+        '.....kkkkkk.....',
+        '................',
+        '................',
+        '................',
+      ],
+      palette: { k: '#1b1b1b', s: '#b9c0c6', h: '#b3261e' },
+    },
   },
   {
     id: 'helm', name: "Ship's Wheel", model: helmModel(), materials: helmMaterials(), helm: true,

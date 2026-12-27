@@ -108,6 +108,8 @@ public class RaftEntity extends Entity {
 	private boolean propeller;
 	/** A vehicle on wheels, on land. */
 	private boolean land;
+	/** How high a step it climbs on land: 1, or 2 on oversize wheels. */
+	private int climb = 1;
 	/** Where the last fit() put it (on land it climbs steps). */
 	private double fitY;
 	private boolean restored, moored;
@@ -172,7 +174,7 @@ public class RaftEntity extends Entity {
 					firstMotor = p;
 					leadInboard = m.motor().inboard;
 				}
-				outboard |= !m.motor().inboard;
+				outboard |= !m.motor().inside();
 			}
 			if (b instanceof HelmBlock) helm = p;
 			if (b instanceof PropellerBlock) propeller = true;
@@ -189,6 +191,15 @@ public class RaftEntity extends Entity {
 		RaftEntity raft = new RaftEntity(ModRegistry.RAFT, level);
 		raft.propeller = propeller;
 		raft.land = scan.land();
+		// On oversize wheels only, it climbs steps of two blocks.
+		boolean anyWheel = false, allBig = true;
+		for (Water.Cell c : scan.cells()) {
+			if (level.getBlockState(new BlockPos(c.x(), c.y(), c.z())).getBlock() instanceof WheelBlock w) {
+				anyWheel = true;
+				allBig &= w.big;
+			}
+		}
+		raft.climb = anyWheel && allBig ? 2 : 1;
 		// On land, the blocks it leaves behind are air.
 		raft.water = raft.land ? Integer.MIN_VALUE : Water.waterLevel(get, scan.cells());
 		raft.heading0 = heading.toYRot();
@@ -229,6 +240,7 @@ public class RaftEntity extends Entity {
 			BlockPos seat = helm != null
 				? helm.relative(level.getBlockState(helm).getValue(HelmBlock.FACING).getOpposite())
 				: leadInboard ? firstMotor.above(2)
+				: level.getBlockState(firstMotor).getBlock() instanceof MotorBlock fm && fm.motor().shaft ? firstMotor.above()
 				: firstMotor.relative(heading).above();
 			raft.seats.put(player.getUUID(), new Vec3(seat.getX() - px, seat.getY() - minY, seat.getZ() - pz));
 			player.startRiding(raft, true, true);
@@ -256,7 +268,7 @@ public class RaftEntity extends Entity {
 
 	/** Is this block id a wheel? */
 	private static boolean wheelId(@Nullable String id) {
-		return "outboards:wheel_mounted".equals(id);
+		return "outboards:wheel_mounted".equals(id) || "outboards:big_wheel_mounted".equals(id);
 	}
 
 	/**
@@ -342,7 +354,7 @@ public class RaftEntity extends Entity {
 			if (!p.motor() || p.fuel <= 0) continue;
 			MotorSpec m = ((MotorBlock) p.state.getBlock()).motor();
 			// An inboard engine without a propeller just runs.
-			if (!m.inboard || propeller || land) running.add(m);
+			if (!m.inside() || propeller || land) running.add(m);
 		}
 		Water.Vessel v = Water.vessel(running, 4 + parts.size());
 		Water.State s0 = state;
@@ -436,12 +448,14 @@ public class RaftEntity extends Entity {
 		if (!land) return check(level, x, z, yaw);
 		String b = checkLand(level, x, y, z, yaw);
 		if (!"blocked".equals(b)) return b;
-		// A step: one block up, if the wheels stand on it there.
-		if (checkLand(level, x, y + 1, z, yaw) == null && standing(level, x, y + 1, z, yaw)) {
-			fitY = y + 1;
-			return null;
+		// A step: one block up (two on oversize wheels), if the wheels stand on it there.
+		for (int up = 1; up <= climb; up++) {
+			if (checkLand(level, x, y + up, z, yaw) == null && standing(level, x, y + up, z, yaw)) {
+				fitY = y + up;
+				return null;
+			}
 		}
-		return checkLand(level, x, y + 2, z, yaw) == null ? "too_steep" : "blocked";
+		return checkLand(level, x, y + climb + 1, z, yaw) == null ? "too_steep" : "blocked";
 	}
 
 	/** Null if the raft fits there and floats, or why not: "blocked" or "aground". */
@@ -679,6 +693,7 @@ public class RaftEntity extends Entity {
 		root.putInt("Water", water);
 		root.putFloat("Heading", heading0);
 		root.putBoolean("Land", land);
+		root.putInt("Climb", climb);
 		out.store("Raft", CompoundTag.CODEC, root);
 	}
 
@@ -697,6 +712,7 @@ public class RaftEntity extends Entity {
 			water = root.getIntOr("Water", 0);
 			heading0 = root.getFloatOr("Heading", 0);
 			land = root.getBooleanOr("Land", false);
+			climb = root.getIntOr("Climb", 1);
 		});
 		restored = true;
 	}

@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
@@ -60,9 +61,13 @@ public class MotorBlock extends Block {
 		builder.add(FACING, FUEL);
 	}
 
-	/** The propeller points away from the block it is clamped to; on top of a block, the way you look. */
+	/**
+	 * The propeller points away from the block it is clamped to; on top of a block, the way you
+	 * look. The V8 and the electric motor go on the chassis with their front ahead of you.
+	 */
 	@Override
 	public BlockState getStateForPlacement(BlockPlaceContext ctx) {
+		if (motor().shaft) return this.defaultBlockState().setValue(FACING, ctx.getHorizontalDirection().getOpposite());
 		Direction face = ctx.getClickedFace();
 		Direction facing = face.getAxis().isHorizontal() ? face : ctx.getHorizontalDirection();
 		return this.defaultBlockState().setValue(FACING, facing);
@@ -70,6 +75,7 @@ public class MotorBlock extends Block {
 
 	@Override
 	protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
+		if (motor().shaft) return Shapes.block();
 		return state.getValue(FACING).getAxis() == Direction.Axis.Z ? NS_SHAPE : EW_SHAPE;
 	}
 

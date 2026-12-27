@@ -42,9 +42,10 @@ public class HandbookItem extends Item {
 		pages.add(page(Component.translatable("outboards.handbook.land"), Component.translatable("outboards.controls.java.land")));
 		pages.add(page(Component.translatable("outboards.handbook.fuel"), Component.translatable("outboards.handbook.fuel_text")));
 		for (MotorSpec m : ModRegistry.MOTORS) {
-			long top = Math.round(Water.topSpeed(Water.vessel(List.of(m), m.inboard ? 4 + 2000 : Water.BOAT_MASS)) * 72);
+			long top = Math.round((m.shaft ? Water.landTopSpeed(Water.vessel(List.of(m), 4 + 40))
+				: Water.topSpeed(Water.vessel(List.of(m), m.inboard ? 4 + 2000 : Water.BOAT_MASS))) * 72);
 			pages.add(page(Component.translatable("item.outboards." + m.id), Component.translatable("outboards.info." + m.id),
-				Component.translatable(m.inboard ? "outboards.handbook.ship_speed" : "outboards.handbook.speed", top)));
+				Component.translatable(m.inboard ? "outboards.handbook.ship_speed" : m.shaft ? "outboards.handbook.car_speed" : "outboards.handbook.speed", top)));
 		}
 		return new WrittenBookContent(Filterable.passThrough("Outboard Handbook"), "Outboards", 0, pages, true);
 	}

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.5.0] - 2026-12-27
+### Added
+- Inboard V8 Engine (400 hp), on Bedrock and Java: one block, for cars and motor launches. Place it on top of a platform or inside a hull, facing the way you want to go. On land it drives the wheels (a car of 40 blocks does 69 km/h on Java); on the water it needs a Propeller and Shaft. Burns coal, charcoal and blaze rods.
+- Electric Motor (150 hp): the same, silent, charged with redstone.
+- Steering Wheel: a car's dashboard and wheel. Right-click it to drive, like the ship's wheel.
+- Oversize Wheel: a wheel almost two blocks tall. A vehicle on nothing but oversize wheels climbs steps of two blocks.
+- Handbook: top speed in a car for the new motors; the "On wheels" page tells how to build a car.
+
+### Changed
+- The inboard engine, the V8 and the electric motor say so when used on a boat: they go inside a hull or on a vehicle.
+
 ## [0.4.0] - 2026-12-27
 ### Added
 - Wheels, on Bedrock and Java: build a platform of any blocks on land, use wheels on the sides of its bottom blocks, put a motor (or an inboard engine) on it, fill it up and right-click it, or a ship's wheel, to drive off. It climbs steps of one block, rolls down any drop and stops at water; chests, players and animals come along. Sneak to stop and park. It can stand on grass, sand or a road of any blocks: only the wheels touch the ground.

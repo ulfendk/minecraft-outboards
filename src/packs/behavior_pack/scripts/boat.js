@@ -223,7 +223,7 @@ export function setupBoats() {
     }
     const motor = itemStack && MOTOR_BY_ID[itemStack.typeId.replace(`${NS}:`, '')];
     if (!motor || !itemStack.typeId.startsWith(`${NS}:`)) return;
-    if (motor.inboard) {
+    if (motor.inboard || motor.shaft) {
       if (target.typeId === 'minecraft:boat' || target.typeId === 'minecraft:chest_boat') {
         ev.cancel = true;
         system.run(() => tell(player, `${NS}.inboard_no_boat`));

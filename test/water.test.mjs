@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BOAT_MASS, ENGINE, engineCells, engineOrigin, initial, MAX_RAFT, MAX_SHIP, rotateQuarter, scanLand, scanRaft, scanVessel, step, topSpeed, vessel, waterLevel, dirOf, yawOf,
+  BOAT_MASS, ENGINE, engineCells, engineOrigin, initial, MAX_RAFT, MAX_SHIP, rotateQuarter, scanLand, scanRaft, scanVessel, step, landTopSpeed, topSpeed, vessel, waterLevel, dirOf, yawOf,
 } from '../src/lib/water.mjs';
-import { MOTORS, motorById } from '../src/motors.mjs';
+import { MOTORS, motorById, OUTBOARDS } from '../src/motors.mjs';
 
 const run = (v, ticks, input = { fwd: 1, side: 0 }, env = { afloat: true, fuel: true }, s = initial(0)) => {
   for (let t = 0; t < ticks; t++) s = step(s, input, v, env);
@@ -263,4 +263,26 @@ test('on wheels it rolls, and stops when you let go', () => {
   assert.ok(s.speed > water.speed);
   const stopped = run(v, 40, { fwd: 0, side: 0 }, { land: true, fuel: true }, s);
   assert.equal(stopped.speed, 0);
+});
+
+test('the V8 and the electric motor go in cars and launches, not on boats', () => {
+  for (const id of ['v8_engine', 'electric_drive']) {
+    const m = motorById(id);
+    assert.ok(m.shaft && !m.inboard);
+    assert.ok(!OUTBOARDS.includes(m));
+  }
+  // A car of 40 blocks with a V8 is much faster on land than with a 15 hp outboard.
+  const car = run(vessel([motorById('v8_engine')], 44), 400, { fwd: 1, side: 0 }, { land: true, fuel: true });
+  const slow = run(vessel([motorById('medium_motor')], 44), 400, { fwd: 1, side: 0 }, { land: true, fuel: true });
+  assert.ok(car.speed > 1.5 * slow.speed, `${kmh(car.speed)} vs ${kmh(slow.speed)} km/h`);
+  assert.ok(Math.abs(car.speed - landTopSpeed(vessel([motorById('v8_engine')], 44))) < 0.01);
+});
+
+test('oversize wheels are wheels', () => {
+  const { set, get } = road();
+  for (const [x, y, z] of [[-1, 1, 0], [3, 1, 0], [-1, 1, 3], [3, 1, 3]]) if (isWheel(get(x, y, z))) set(x, y, z, 'outboards:big_wheel_mounted');
+  const big = (id) => /^outboards:(big_)?wheel_mounted$/.test(id);
+  const r = scanVessel(get, [1, 1, 4], isInboard, big);
+  assert.ok(r.ok && r.land, r.reason);
+  assert.equal(r.wheels.length, 4);
 });

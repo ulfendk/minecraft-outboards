@@ -52,6 +52,10 @@ public final class ModRegistry {
 	public static Item PROPELLER_ITEM;
 	public static WheelBlock WHEEL;
 	public static Item WHEEL_ITEM;
+	public static WheelBlock BIG_WHEEL;
+	public static Item BIG_WHEEL_ITEM;
+	public static HelmBlock STEERING_WHEEL;
+	public static Item STEERING_WHEEL_ITEM;
 	public static Item HELM_ITEM;
 	public static Item HANDBOOK;
 
@@ -92,7 +96,7 @@ public final class ModRegistry {
 
 	static void register() {
 		MOTORS = MotorSpec.load();
-		OUTBOARDS = MOTORS.stream().filter(m -> !m.inboard).toList();
+		OUTBOARDS = MOTORS.stream().filter(m -> !m.inside()).toList();
 		BOATS = BoatSpec.load();
 		for (BoatSpec s : BOATS) {
 			ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id(s.id));
@@ -129,6 +133,14 @@ public final class ModRegistry {
 		WHEEL = Registry.register(BuiltInRegistries.BLOCK, wheelKey, new WheelBlock(BlockBehaviour.Properties.of()
 			.setId(wheelKey).mapColor(MapColor.COLOR_BLACK).strength(0.6F).sound(SoundType.METAL).noOcclusion()));
 		WHEEL_ITEM = item("wheel", p -> new BlockItem(WHEEL, p), new Item.Properties().stacksTo(16));
+		ResourceKey<Block> bigWheelKey = ResourceKey.create(Registries.BLOCK, id("big_wheel_mounted"));
+		BIG_WHEEL = Registry.register(BuiltInRegistries.BLOCK, bigWheelKey, new WheelBlock(BlockBehaviour.Properties.of()
+			.setId(bigWheelKey).mapColor(MapColor.COLOR_BLACK).strength(0.8F).sound(SoundType.METAL).noOcclusion(), true));
+		BIG_WHEEL_ITEM = item("big_wheel", p -> new BlockItem(BIG_WHEEL, p), new Item.Properties().stacksTo(16));
+		ResourceKey<Block> steeringKey = ResourceKey.create(Registries.BLOCK, id("steering_wheel"));
+		STEERING_WHEEL = Registry.register(BuiltInRegistries.BLOCK, steeringKey, new HelmBlock(BlockBehaviour.Properties.of()
+			.setId(steeringKey).mapColor(MapColor.COLOR_BLACK).strength(1.0F).sound(SoundType.METAL).noOcclusion()));
+		STEERING_WHEEL_ITEM = item("steering_wheel", p -> new BlockItem(STEERING_WHEEL, p), new Item.Properties().useBlockDescriptionPrefix().stacksTo(16));
 		ResourceKey<Block> helmKey = ResourceKey.create(Registries.BLOCK, id("helm"));
 		HELM = Registry.register(BuiltInRegistries.BLOCK, helmKey, new HelmBlock(BlockBehaviour.Properties.of()
 			.setId(helmKey).mapColor(MapColor.WOOD).strength(1.0F).sound(SoundType.WOOD).noOcclusion()));
@@ -142,7 +154,9 @@ public final class ModRegistry {
 				MOTOR_ITEMS.values().forEach(out::accept);
 				out.accept(PROPELLER_ITEM);
 				out.accept(WHEEL_ITEM);
+				out.accept(BIG_WHEEL_ITEM);
 				out.accept(HELM_ITEM);
+				out.accept(STEERING_WHEEL_ITEM);
 				out.accept(HANDBOOK);
 			})
 			.build();

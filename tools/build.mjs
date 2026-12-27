@@ -146,7 +146,7 @@ export async function build({ quiet = false } = {}) {
   // Handbook portraits: each outboard on an oak boat, the inboard engine on its own.
   const anim = Object.values(boatAnimation(oak.m, 'preview').animations)[0];
   for (const motor of MOTORS) {
-    const portrait = motor.inboard
+    const portrait = motor.inboard || motor.shaft
       ? (({ geo, texture }) => render(geo.geometry, texture, { yaw: 150, pitch: 20, size: 64 }))(blockArtById[`${motor.id}_mounted`])
       : render(oak.geo.geometry, oak.texture, { yaw: 120, pitch: 20, size: 64, anim, vars: MOTOR_VARS(OUTBOARDS.indexOf(motor)) });
     await write(join(RP, 'textures', 'ui', NS, `${motor.id}.png`), portrait);

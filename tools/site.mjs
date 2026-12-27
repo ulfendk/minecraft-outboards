@@ -9,7 +9,7 @@ import { render } from './render.mjs';
 import { ART, MOTOR_VARS } from './build.mjs';
 import { boatAnimation } from '../src/lib/anim.mjs';
 import { NS } from '../src/lib/constants.mjs';
-import { BOAT_MASS, topSpeed, vessel } from '../src/lib/water.mjs';
+import { BOAT_MASS, landTopSpeed, topSpeed, vessel } from '../src/lib/water.mjs';
 import { MOTORS, OUTBOARDS } from '../src/motors.mjs';
 import { CONTROLS } from '../src/lang.mjs';
 import { LANGUAGES, STRINGS } from '../src/i18n.mjs';
@@ -47,7 +47,7 @@ const load = async (dir, id) => ({
   for (const m of MOTORS) {
     const block = await load('blocks', `${m.id}_mounted`);
     await writeFile(join(OUT, 'img', 'motors', `${m.id}.png`), render(block.geo, block.tex, { yaw: 150, pitch: 15, size: 320 }));
-    if (m.inboard) continue;
+    if (m.inboard || m.shaft) continue;
     await writeFile(join(OUT, 'img', 'motors', `${m.id}_boat.png`), render(geo, tex, { anim, vars: MOTOR_VARS(OUTBOARDS.indexOf(m), true), yaw: 140, pitch: 25, size: 320 }));
   }
 }
@@ -76,6 +76,14 @@ const kmh = (blocksPerTick) => Math.round(blocksPerTick * 72);
 
 /** The numbers shown on each motor's card. */
 function stats(m, t) {
+  if (m.shaft) {
+    return [
+      [t.stats.car40, `${kmh(landTopSpeed(vessel([m], 4 + 40)))} ${t.stats.kmh}`],
+      [t.stats.launch40, `${kmh(topSpeed(vessel([m], 4 + 40)))} ${t.stats.kmh}`],
+      [t.stats.tank, `${Math.round(m.tank / m.burn / 1200)} ${t.stats.min}`],
+      [t.stats.fuel, t.fuelNames[m.kind]],
+    ];
+  }
   if (m.inboard) {
     return [
       [t.stats.ship1000, `${kmh(topSpeed(vessel([m], 4 + 1000)))} ${t.stats.kmh}`],
@@ -105,7 +113,7 @@ function page(lang) {
 
   const cards = MOTORS.map((m) => `
       <article class="card">
-        <div class="portrait"><img src="${up}img/motors/${m.id}.png"${m.inboard ? '' : ` data-fly="${up}img/motors/${m.id}_boat.png"`} alt="${esc(nameOf(m.id, m.name))}" loading="lazy" width="320" height="320"></div>
+        <div class="portrait"><img src="${up}img/motors/${m.id}.png"${m.inboard || m.shaft ? '' : ` data-fly="${up}img/motors/${m.id}_boat.png"`} alt="${esc(nameOf(m.id, m.name))}" loading="lazy" width="320" height="320"></div>
         <div class="card-body">
           <span class="group">${m.hp > 1 ? `${m.hp.toLocaleString(L.dateLocale)} ${lang === 'da' ? 'hk' : 'hp'}` : '⚡'}</span>
           <h3>${esc(nameOf(m.id, m.name))}</h3>

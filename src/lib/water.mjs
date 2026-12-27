@@ -52,6 +52,8 @@ export function vessel(motors, mass) {
 
 /** Top speed (blocks/tick) of a vessel at full throttle. */
 export const topSpeed = (v) => Math.min(v.maxSpeed, (K * v.thrust) / (v.mass * DRAG));
+/** ... and on wheels on land. */
+export const landTopSpeed = (v) => Math.min(v.maxSpeed, (K * v.thrust) / (v.mass * ROLL));
 
 /**
  * One tick. input: { fwd: -1..1, side: -1..1 (+1 = left) }.

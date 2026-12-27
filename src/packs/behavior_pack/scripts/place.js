@@ -12,7 +12,7 @@ import { consume, ENGINE_ID, isCreative, MOTOR_BY_ID, NS, sound, tell } from './
 const FACES = { North: [0, 0, -1, 'north'], South: [0, 0, 1, 'south'], East: [1, 0, 0, 'east'], West: [-1, 0, 0, 'west'], Up: [0, 1, 0], Down: [0, -1, 0] };
 const OPEN = /^minecraft:(air|water|flowing_water|seagrass|tall_seagrass)$/;
 /** Room for a wheel: open, or a plant (SOFT). */
-const roomFor = (id, faced) => OPEN.test(id) || (faced === 'wheel' && SOFT.test(id));
+const roomFor = (id, faced) => OPEN.test(id) || (/wheel$/.test(faced) && SOFT.test(id));
 const BEHIND = (dir) => DIRS[(DIRS.indexOf(dir) + 2) % 4];
 const PART = ['px', 'py', 'pz'].map((k) => `${NS}:${k}`);
 const lastUse = new Map();
@@ -85,6 +85,9 @@ export function registerMotorItem(itemComponentRegistry) {
       const [dx, dy, dz, faceDir] = FACES[e.blockFace] ?? FACES.Up;
       const at = { x: e.block.location.x + dx, y: e.block.location.y + dy, z: e.block.location.z + dz };
       const inboard = MOTOR_BY_ID[id]?.inboard;
+      // The V8 and the electric motor go on the chassis or in the hull, front ahead of you.
+      const shaft = MOTOR_BY_ID[id]?.shaft;
+      const faced = id === 'propeller' || id === 'wheel' || id === 'big_wheel';
       const look = dirOf(player.getRotation().y);
       system.run(() => {
         const dim = player.dimension;
@@ -96,14 +99,14 @@ export function registerMotorItem(itemComponentRegistry) {
             const target = dim.getBlock(at);
             if (!target || !roomFor(target.typeId, id)) return;
             // The propeller (or the wheel) faces away from the block it is clamped to; on top of a block, the way you look.
-            if (id === 'propeller' || id === 'wheel') mountFaced(dim, at, id, faceDir ?? look);
-            else mountMotor(dim, at, id, faceDir ?? look);
+            if (faced) mountFaced(dim, at, id, faceDir ?? look);
+            else mountMotor(dim, at, id, shaft ? BEHIND(look) : faceDir ?? look);
           }
         } catch {
           return;
         }
         sound(dim, 'random.anvil_use', at, 0.5, inboard ? 0.7 : 1.4);
-        tell(player, inboard ? `${NS}.inboard_placed` : id === 'propeller' ? `${NS}.propeller_fitted` : id === 'wheel' ? `${NS}.wheel_fitted` : `${NS}.attached`);
+        tell(player, inboard ? `${NS}.inboard_placed` : id === 'propeller' ? `${NS}.propeller_fitted` : faced ? `${NS}.wheel_fitted` : shaft ? `${NS}.shaft_placed` : `${NS}.attached`);
         consume(player);
       });
     },

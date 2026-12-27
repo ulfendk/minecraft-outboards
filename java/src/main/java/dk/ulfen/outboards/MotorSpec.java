@@ -22,6 +22,13 @@ public final class MotorSpec {
 	public boolean silent;
 	/** An inboard engine: goes inside a ship's hull, never on a boat. */
 	public boolean inboard;
+	/** The V8 and the electric motor: one block on a chassis or in a hull, with a propeller on the water. */
+	public boolean shaft;
+
+	/** Does it push through a propeller (the engine, the V8, the electric motor)? */
+	public boolean inside() {
+		return inboard || shaft;
+	}
 	/** Item id -> tank units. */
 	public Map<String, Integer> fuels;
 

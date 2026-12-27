@@ -42,7 +42,7 @@ const UI = {
   [`${NS}.wrong_fuel.combustion`]: ['This motor runs on coal, charcoal or blaze rods', 'Denne motor kører på kul, trækul eller blazestave'],
   [`${NS}.wrong_fuel.electric`]: ['The electric motor is charged with redstone', 'Elmotoren lades op med redstone'],
   [`${NS}.wrong_fuel.inboard`]: ['The inboard engine runs on coal blocks, lava buckets or blaze rods', 'Indenbordsmotoren kører på kulblokke, lavaspande eller blazestave'],
-  [`${NS}.inboard_no_boat`]: ['The inboard engine is far too big for a boat: place it inside a ship\'s hull', 'Indenbordsmotoren er alt for stor til en båd: Sæt den inde i et skibs skrog'],
+  [`${NS}.inboard_no_boat`]: ['This engine doesn\'t go on a boat: place it inside a hull or on a vehicle', 'Denne motor kan ikke sættes på en båd: Sæt den inde i et skrog eller på et køretøj'],
   [`${NS}.attached`]: ['Motor fitted! Fill it up, get in and press W.', 'Motoren er sat på! Fyld den op, stig om bord og tryk W.'],
   [`${NS}.inboard_placed`]: [
     'Engine installed! Fit a propeller and shaft below the stern, fill the engine up and right-click it, or the ship\'s wheel, to cast off.',
@@ -51,6 +51,10 @@ const UI = {
   [`${NS}.engine_no_room`]: ['No room for the engine: it needs 2 blocks across, 2 up and 6 ahead of you', 'Der er ikke plads til motoren: Den skal bruge 2 blokke på tværs, 2 op og 6 frem foran dig'],
   [`${NS}.propeller_fitted`]: ['Propeller fitted! An inboard engine on the ship drives it.', 'Skruen er sat på! En indenbordsmotor på skibet driver den.'],
   [`${NS}.wheel_fitted`]: ['Wheel fitted! Put wheels on both sides and a motor on the platform, fill it up and right-click it to drive.', 'Hjulet er sat på! Sæt hjul på begge sider og en motor på platformen, fyld den op, og højreklik på den for at køre.'],
+  [`${NS}.shaft_placed`]: [
+    'Motor installed! On land it drives the wheels; on the water fit a propeller and shaft. Fill it up and right-click it, or the steering wheel, to go.',
+    'Motoren er sat i! På land driver den hjulene; på vandet skal den have en skrue og skrueaksel. Fyld den op, og højreklik på den, eller på rattet, for at køre.',
+  ],
   [`${NS}.raft.no_ground`]: ['The wheels need solid ground under them', 'Hjulene skal have fast grund under sig'],
   [`${NS}.raft.too_steep`]: ['Too steep! It climbs only one block at a time', 'For stejlt! Den kan kun køre én blok op ad gangen'],
   [`${NS}.raft.start_land`]: ['Off you go! A vehicle of %1$s blocks with %2$s.', 'Af sted! Et køretøj på %1$s blokke med %2$s.'],
@@ -95,8 +99,8 @@ const UI = {
   ],
   [`${NS}.handbook.land`]: ['On wheels', 'På hjul'],
   [`${NS}.handbook.land_text`]: [
-    'Build a platform of any blocks on land and put wheels on it: use a wheel on the side of a block at the bottom of the platform, and it is fitted there. Put wheels on both sides, and a motor (or an inboard engine) anywhere on it; fill it up and right-click it, or a ship\'s wheel, to drive off. Only the wheels may stand on the ground. It climbs steps of one block, rolls down any drop and stops at water. Sneak to stop and park.',
-    'Byg en platform af hvilke som helst blokke på land, og sæt hjul på den: Brug et hjul på siden af en blok nederst på platformen, så bliver det sat på dér. Sæt hjul på begge sider og en motor (eller en indenbordsmotor) et sted på den; fyld den op, og højreklik på den, eller på et skibsrat, for at køre. Kun hjulene må stå på jorden. Den kører op ad trin på én blok, ruller ned ad enhver kant og stopper ved vand. Snig for at stoppe og parkere.',
+    'Build a platform of any blocks on land and put wheels on it: use a wheel on the side of a block at the bottom of the platform, and it is fitted there. Put wheels on both sides, and a motor (or an inboard engine) anywhere on it; fill it up and right-click it, or a ship\'s wheel, to drive off. Only the wheels may stand on the ground. It climbs steps of one block, rolls down any drop and stops at water. Sneak to stop and park. For a car, put a V8 or an electric motor on top of the platform, facing the way you want to go, and a steering wheel where you sit. On nothing but oversize wheels it climbs steps of two blocks.',
+    'Byg en platform af hvilke som helst blokke på land, og sæt hjul på den: Brug et hjul på siden af en blok nederst på platformen, så bliver det sat på dér. Sæt hjul på begge sider og en motor (eller en indenbordsmotor) et sted på den; fyld den op, og højreklik på den, eller på et skibsrat, for at køre. Kun hjulene må stå på jorden. Den kører op ad trin på én blok, ruller ned ad enhver kant og stopper ved vand. Snig for at stoppe og parkere. Til en bil: Sæt en V8 eller en elmotor oven på platformen, vendt den vej, du vil køre, og et rat, hvor du sidder. På lutter kæmpehjul kører den op ad trin på to blokke.',
   ],
   [`${NS}.handbook.fuel`]: ['Fuel', 'Brændstof'],
   [`${NS}.handbook.fuel_text`]: [
@@ -105,6 +109,7 @@ const UI = {
   ],
   [`${NS}.handbook.back`]: ['Back', 'Tilbage'],
   [`${NS}.handbook.speed`]: ['Top speed on a boat: %s km/h', 'Tophastighed på en båd: %s km/t'],
+  [`${NS}.handbook.car_speed`]: ['Top speed in a car of 40 blocks: %s km/h', 'Tophastighed i en bil på 40 blokke: %s km/t'],
   [`${NS}.handbook.ship_speed`]: ['Top speed on a ship of 2,000 blocks: %s km/h', 'Tophastighed på et skib på 2.000 blokke: %s km/t'],
   [`${NS}.handbook.welcome`]: [
     '§6You received an Outboard Handbook!§r Use it to see how to fit motors to boats and rafts.',

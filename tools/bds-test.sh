@@ -67,7 +67,7 @@ for f in build/behavior_pack/entities/*.json; do
 done
 sleep 10
 send scriptevent outboards:selftest "$ids"
-sleep 25
+sleep 45
 
 LOG=$(docker logs "$NAME" 2>&1)
 echo "$LOG" | grep -iE "outboards|error|warn|\[Scripting\]" | grep -vE "send-command|^\s*$" | tail -100 || true

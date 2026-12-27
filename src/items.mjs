@@ -1,5 +1,5 @@
-// Items: the motors, the propeller and shaft for ships, wheels for vehicles on land, the
-// ship's wheel (a block) and the Outboard Handbook.
+// Items: the motors, the propeller and shaft for ships, wheels and oversize wheels for
+// vehicles on land, the ship's wheel and the steering wheel (blocks) and the Outboard Handbook.
 import { NS } from './lib/constants.mjs';
 import { pixelIcon } from './lib/texture.mjs';
 import { bedrockId } from './ids.mjs';
@@ -63,6 +63,25 @@ const WHEEL_ICON = pixelIcon([
   '................',
 ], { t: '#232323', r: '#b9c0c6', h: '#c9a44a' });
 
+const BIG_WHEEL_ICON = pixelIcon([
+  '....tttttttt....',
+  '..tttttttttttt..',
+  '.tttttttttttttt.',
+  '.tttrrrrrrrrttt.',
+  'tttrrrrrrrrrrttt',
+  'tttrrrrrrrrrrttt',
+  'tttrrrrhhrrrrttt',
+  'tttrrrhhhhrrrttt',
+  'tttrrrhhhhrrrttt',
+  'tttrrrrhhrrrrttt',
+  'tttrrrrrrrrrrttt',
+  'tttrrrrrrrrrrttt',
+  '.tttrrrrrrrrttt.',
+  '.tttttttttttttt.',
+  '..tttttttttttt..',
+  '....tttttttt....',
+], { t: '#161616', r: '#b9c0c6', h: '#c9a44a' });
+
 /** Items as { id, name, icon, stack, motor?, place?, block?, recipe? }. */
 export function items() {
   const out = MOTORS.map((m) => ({
@@ -77,6 +96,11 @@ export function items() {
   out.push({
     id: 'wheel', name: 'Wheel', icon: WHEEL_ICON, stack: 16, place: 'wheel_mounted',
     recipe: { pattern: [' B ', 'BIB', ' B '], key: { B: 'black_wool', I: 'iron_ingot' } },
+  });
+  // The oversize wheel: twice as tall, so it climbs steps of two blocks.
+  out.push({
+    id: 'big_wheel', name: 'Oversize Wheel', icon: BIG_WHEEL_ICON, stack: 16, place: 'big_wheel_mounted',
+    recipe: { pattern: ['BBB', 'BIB', 'BBB'], key: { B: 'black_wool', I: 'iron_block' } },
   });
   for (const b of BLOCKS.filter((b) => b.helm)) {
     out.push({ id: b.id, name: b.name, icon: pixelIcon(b.icon.rows, b.icon.palette), stack: 16, block: true, recipe: b.recipe });

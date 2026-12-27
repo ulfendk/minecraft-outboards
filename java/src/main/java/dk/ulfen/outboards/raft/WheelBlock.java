@@ -17,8 +17,16 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 public class WheelBlock extends Block {
 	public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
 
+	/** An oversize wheel: a vehicle on nothing but these climbs steps of two blocks. */
+	public final boolean big;
+
 	public WheelBlock(Properties props) {
+		this(props, false);
+	}
+
+	public WheelBlock(Properties props, boolean big) {
 		super(props);
+		this.big = big;
 		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH));
 	}
 

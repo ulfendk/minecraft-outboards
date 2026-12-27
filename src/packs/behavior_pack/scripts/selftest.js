@@ -3,7 +3,7 @@ import { ITEMS } from './data.js';
 import { fuelOf, setFuel, testDrive } from './boat.js';
 import { mountFaced, mountMotor, mountPropeller, partOf, placeEngine } from './place.js';
 import { moor, startRaft } from './raft.js';
-import { ENGINE_ID, LOG, NS, PROPELLER_ID, WHEEL_ID } from './util.js';
+import { BIG_WHEEL_ID, ENGINE_ID, LOG, NS, PROPELLER_ID, WHEEL_ID } from './util.js';
 
 const at = (ticks, fn) => new Promise((resolve) => system.runTimeout(() => { try { fn(); } catch (e) { console.warn(`${LOG} selftest ${e}`); } resolve(); }, ticks));
 
@@ -11,7 +11,8 @@ const at = (ticks, fn) => new Promise((resolve) => system.runTimeout(() => { try
  * Used by tools/bds-test.sh: checks that every motorboat and item exists, then drives a
  * motorboat across a pond, sends a raft (with a chest on it) forward and round a corner, and
  * sails a ship of more than 256 blocks with an inboard engine, casts off a stone raft with an
- * overhanging deck, and drives a platform on wheels up and down a step.
+ * overhanging deck, drives a platform on wheels up and down a step, and a car with a V8 on
+ * oversize wheels up a step of two blocks.
  * Message = space-separated expected entity ids.
  */
 export async function selfTest(message) {
@@ -250,6 +251,56 @@ export async function selfTest(message) {
       if (id === WHEEL_ID) wheels++;
     }
     if (planks !== 12 || wheels !== 4) problems.push(`after parking, ${planks} planks and ${wheels} wheels`);
+  });
+
+  // 6. A car: a 4x3 platform on four oversize wheels, a V8 on top at the front (east end) and a
+  //    steering wheel, drives east up a step of stone two blocks high and off the end of it.
+  const W = { x: 0, y: -60, z: 15 };
+  dim.runCommand(`fill ${W.x} ${W.y} ${W.z} ${W.x + 3} ${W.y} ${W.z + 2} oak_planks`);
+  dim.runCommand(`fill ${W.x + 10} ${W.y} ${W.z - 3} ${W.x + 12} ${W.y + 1} ${W.z + 5} stone`);
+  dim.runCommand(`setblock ${W.x + 1} ${W.y + 1} ${W.z + 1} ${NS}:steering_wheel ["minecraft:cardinal_direction"="east"]`);
+  for (const x of [W.x, W.x + 3]) {
+    mountFaced(dim, { x, y: W.y, z: W.z - 1 }, 'big_wheel', 'north');
+    mountFaced(dim, { x, y: W.y, z: W.z + 3 }, 'big_wheel', 'south');
+  }
+  const v8At = { x: W.x + 3, y: W.y + 1, z: W.z + 1 };
+  mountMotor(dim, v8At, 'v8_engine', 'west');
+  const v8b = dim.getBlock(v8At);
+  v8b.setPermutation(v8b.permutation.withState(`${NS}:fuel`, 12));
+  let truck, climbed2 = false;
+  const V8_ID = `${NS}:v8_engine_mounted`;
+  await at(5, () => {
+    truck = startRaft(dim, v8At, null, { test: { fwd: 1, side: 0 } });
+    if (!truck || truck.failed) problems.push(`the car did not start (${truck?.failed})`);
+    else if (!truck.land || truck.climb !== 2) problems.push(`the car: land ${truck.land}, climbs ${truck.climb}`);
+    else if (truck.cells.length !== 12 + 1 + 1 + 4) problems.push(`the car has ${truck.cells.length} blocks, expected 18`);
+  });
+  const engineOf = () => truck.cells.find((c) => dim.getBlock(c).typeId === V8_ID);
+  for (let t = 0; t < 300 && truck && !truck.failed && truck.test.fwd; t++) {
+    await at(1, () => {
+      const c = engineOf();
+      if (c && c.y >= W.y + 3) climbed2 = true;
+      if (c && c.x >= W.x + 18) truck.test = { fwd: 0, side: 0 };
+    });
+  }
+  await at(40, () => {
+    if (!truck || truck.failed) return;
+    const c = engineOf();
+    console.log(`${LOG} selftest car drove to ${JSON.stringify(c)}`);
+    if (!c) problems.push('the car lost its engine');
+    else {
+      if (c.x < W.x + 18) problems.push(`the car drove only to x ${c.x}`);
+      if (c.y !== W.y + 1) problems.push(`the car did not come down off the step (engine at y ${c.y})`);
+    }
+    if (!climbed2) problems.push('the car never climbed the step of two blocks');
+    moor(truck);
+    let big = 0, helms = 0;
+    for (let x = W.x - 2; x < W.x + 40; x++) for (let z = W.z - 2; z <= W.z + 4; z++) for (let y = W.y; y <= W.y + 4; y++) {
+      const id = dim.getBlock({ x, y, z }).typeId;
+      if (id === BIG_WHEEL_ID) big++;
+      if (id === `${NS}:steering_wheel`) helms++;
+    }
+    if (big !== 4 || helms !== 1) problems.push(`after parking the car, ${big} oversize wheels and ${helms} steering wheels`);
   });
 
   await at(10, () => {

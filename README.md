@@ -13,7 +13,11 @@ Outboard motors for Minecraft – a **Bedrock add-on** and a **Java Edition mod 
 | Outboard Motor (90 hp) | 72 km/h | coal, charcoal, blaze rods |
 | Electric Trolling Motor | 22 km/h, silent | redstone |
 | Inboard Engine (20,000 hp), 2×6×2 blocks, with a Propeller and Shaft | ships up to 4,096 blocks (not on boats) | coal blocks, lava, blaze rods |
+| Inboard V8 Engine (400 hp), one block | car of 40 blocks: 69 km/h; with a propeller, launch: 48 km/h | coal, charcoal, blaze rods |
+| Electric Motor (150 hp), one block | car of 40 blocks: 49 km/h, silent; launch: 34 km/h | redstone |
 | Wheel | any motor drives a platform on land | – |
+| Oversize Wheel | on nothing but these, a vehicle climbs steps of two blocks | – |
+| Steering Wheel | a car's wheel: right-click it to drive, like the ship's wheel | – |
 
 - **Motorboats:** use a motor on any wooden boat or a bamboo raft in the water. Right-click it with fuel to fill it up, get in and press W. Sneak + right-click with an empty hand to take the motor off.
 - **Rafts:** build anything on the water, up to 256 blocks, not touching the shore or the bottom. Use a motor on the side of a deck block to clamp it on at the water line, fill it up and right-click it (or a ship's wheel on the deck) to cast off. Sneak to stop and moor. Every motor on the raft pushes; chests keep what is in them; players and animals on deck come along.
@@ -22,6 +26,7 @@ Outboard motors for Minecraft – a **Bedrock add-on** and a **Java Edition mod 
 - **Ships:** place an Inboard Engine inside the hull, facing the way you want to go. It is built 2 blocks wide, 2 high and 6 long ahead of you. Then fit a Propeller and Shaft on the stern at or below the water line. With an engine aboard, a raft may have up to 4,096 blocks. Fill the engine up and right-click it (or the ship's wheel) to cast off. One engine drives 1,000 blocks at full speed (36 km/h); fit more for bigger ships.
 
 - **On wheels:** build a platform of any blocks on land and use a Wheel on the side of its bottom blocks (one on each side). Put any motor or engine on it, fill it up and right-click it (or a ship's wheel) to drive. It climbs steps of one block, rolls down any drop and stops at water; only the wheels may touch the ground, so it can stand on grass or on a road. Sneak to stop and park.
+- **Cars:** place an Inboard V8 or an Electric Motor on top of the platform (or inside a hull), facing the way you want to go, and a Steering Wheel where you sit. On land they drive the wheels; on the water they need a Propeller and Shaft, so an amphibious car works too. A vehicle on nothing but Oversize Wheels climbs steps of two blocks. In Bedrock Edition vehicles still go at most 18 km/h, a block at a time.
 
 ### Controls
 
@@ -51,9 +56,9 @@ cd java && ./gradlew build runGameTest   # Java mod + game tests (after npm run 
 
 | Path | What |
 |---|---|
-| `src/motors.mjs` | the motors (four outboards and the inboard engine): thrust, top speed, fuel, recipes, models |
+| `src/motors.mjs` | the motors (four outboards, the V8, the electric motor and the inboard engine): thrust, top speed, fuel, recipes, models |
 | `src/boats.mjs` | motorboats (one per wood) |
-| `src/blocks.mjs` | mounted motors, the inboard engine, the propeller, the wheel and the ship's wheel (Bedrock geometry and Java block models) |
+| `src/blocks.mjs` | mounted motors, the inboard engine, the propeller, the wheels, the ship's wheel and the steering wheel (Bedrock geometry and Java block models) |
 | `src/lib/water.mjs` | the water (and land) model and the raft and vehicle scanners, shared by the build, the Bedrock scripts and the tests; `java/.../Water.java` is a line-for-line port |
 | `src/lang.mjs`, `src/i18n.mjs` | in-game texts and website texts, English and Danish |
 | `src/packs/behavior_pack/scripts/` | Bedrock scripts: `boat.js`, `raft.js`, `place.js`, `fuel.js`, `manual.js`, `selftest.js` |

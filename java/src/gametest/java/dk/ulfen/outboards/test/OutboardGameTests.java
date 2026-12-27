@@ -14,6 +14,7 @@ import dk.ulfen.outboards.ModRegistry;
 import dk.ulfen.outboards.MotorSpec;
 import dk.ulfen.outboards.Water;
 import dk.ulfen.outboards.boat.MotorboatEntity;
+import dk.ulfen.outboards.raft.HelmBlock;
 import dk.ulfen.outboards.raft.InboardBlock;
 import dk.ulfen.outboards.raft.MotorBlock;
 import dk.ulfen.outboards.raft.PropellerBlock;
@@ -387,6 +388,65 @@ public class OutboardGameTests {
 				}
 			}
 			if (planks != 12 || wheels != 4 || motors != 1 || diamonds != 2) helper.fail("after parking: " + planks + " planks, " + wheels + " wheels, " + motors + " motors, " + diamonds + " diamonds");
+			helper.succeed();
+		});
+	}
+
+	/**
+	 * A car: a platform on four oversize wheels with a V8 on top and a steering wheel climbs a
+	 * step of two blocks, rolls down off the end of it, and is parked in one piece.
+	 */
+	@GameTest(maxTicks = 300, structure = AREA)
+	public void carOnOversizeWheelsClimbsTwo(GameTestHelper helper) {
+		for (int x = 1; x < 39; x++) for (int z = 10; z < 20; z++) helper.setBlock(new BlockPos(x, 0, z), Blocks.GRASS_BLOCK);
+		for (int x = 16; x <= 19; x++) for (int z = 10; z < 20; z++) for (int y = 1; y <= 2; y++) helper.setBlock(new BlockPos(x, y, z), Blocks.STONE);
+		for (int x = 5; x <= 8; x++) for (int z = 13; z <= 15; z++) helper.setBlock(new BlockPos(x, 1, z), Blocks.OAK_PLANKS);
+		helper.setBlock(new BlockPos(6, 2, 14), ModRegistry.STEERING_WHEEL.defaultBlockState().setValue(HelmBlock.FACING, Direction.EAST));
+		for (int x : new int[] {5, 8}) {
+			helper.setBlock(new BlockPos(x, 1, 12), ModRegistry.BIG_WHEEL.defaultBlockState().setValue(WheelBlock.FACING, Direction.NORTH));
+			helper.setBlock(new BlockPos(x, 1, 16), ModRegistry.BIG_WHEEL.defaultBlockState().setValue(WheelBlock.FACING, Direction.SOUTH));
+		}
+		BlockPos motor = new BlockPos(8, 2, 14);
+		helper.setBlock(motor, ModRegistry.MOTOR_BLOCKS.get("v8_engine").defaultBlockState().setValue(MotorBlock.FACING, Direction.WEST).setValue(MotorBlock.FUEL, 12));
+		RaftEntity[] car = new RaftEntity[1];
+		double[] y0 = new double[1];
+		boolean[] climbed = new boolean[1];
+		helper.runAfterDelay(2, () -> {
+			car[0] = RaftEntity.start(helper.getLevel(), helper.absolutePos(motor), null);
+			if (car[0] == null) {
+				helper.fail("the car did not start: " + RaftEntity.lastFailure);
+				return;
+			}
+			if (!car[0].onLand()) helper.fail("the car is not on land");
+			if (car[0].parts().size() != 12 + 1 + 1 + 4) helper.fail("the car has " + car[0].parts().size() + " blocks, expected 18");
+			car[0].testInput = new Water.Input(1, 0);
+			y0[0] = car[0].getY();
+		});
+		helper.onEachTick(() -> {
+			if (car[0] == null || car[0].isRemoved()) return;
+			if (car[0].getY() >= y0[0] + 2) climbed[0] = true;
+			if (car[0].testInput != null && car[0].getX() - helper.absoluteVec(new Vec3(6.5, 0, 0)).x >= 17) car[0].testInput = Water.Input.NONE;
+		});
+		helper.runAfterDelay(250, () -> {
+			if (car[0] == null) return;
+			double east = car[0].getX() - helper.absoluteVec(new Vec3(6.5, 0, 0)).x;
+			if (east < 16) helper.fail("the car drove only " + east + " blocks east");
+			if (!climbed[0]) helper.fail("the car never climbed the step of two blocks");
+			if (car[0].getY() != y0[0]) helper.fail("the car did not come down off the step: y " + car[0].getY() + " from " + y0[0]);
+			car[0].testInput = null;
+		});
+		helper.runAfterDelay(260, () -> {
+			if (car[0] == null) return;
+			if (!car[0].isRemoved()) helper.fail("the car did not park without a driver");
+			int planks = 0, wheels = 0, engines = 0, helms = 0;
+			for (int x = 0; x < 40; x++) for (int z = 0; z < 40; z++) for (int y = 1; y <= 5; y++) {
+				var st = helper.getLevel().getBlockState(helper.absolutePos(new BlockPos(x, y, z)));
+				if (st.is(Blocks.OAK_PLANKS)) planks++;
+				if (st.is(ModRegistry.BIG_WHEEL)) wheels++;
+				if (st.is(ModRegistry.MOTOR_BLOCKS.get("v8_engine"))) engines++;
+				if (st.is(ModRegistry.STEERING_WHEEL)) helms++;
+			}
+			if (planks != 12 || wheels != 4 || engines != 1 || helms != 1) helper.fail("after parking: " + planks + " planks, " + wheels + " wheels, " + engines + " engines, " + helms + " steering wheels");
 			helper.succeed();
 		});
 	}
